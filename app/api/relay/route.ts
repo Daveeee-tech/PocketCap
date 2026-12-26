@@ -1,0 +1,213 @@
+import { NextResponse } from "next/server";
+import {
+  BASE_FEE,
+  Keypair,
+  Operation,
+  TransactionBuilder,
+  rpc,
+  xdr,
+} from "@stellar/stellar-sdk";
+import { STELLAR_CONFIG } from "@/lib/config";
+import { getRelaySecretKey } from "@/lib/stellar/env";
+import { createRpcServer } from "@/lib/stellar/rpc";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
+import { readSessionFromRequest } from "@/lib/wallet/session";
+
+export const runtime = "nodejs";
+
+/**
+ * Fee-sponsoring relay matching `smart-account-kit`'s `RelayerClient` contract:
+ * Accepts `{ func: base64, auth: base64[] }` (or `{ xdr: base64 }`).
+ * Returns `{ success: true, hash, status }` or `{ success: false, errorCode, message }`.
+ */
+export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  const rl = checkRateLimit(`relay:${ip}`, 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      {
+        success: false,
+        errorCode: "RATE_LIMITED",
+        message: `Too many relay requests. Try again in ${rl.retryAfterSeconds}s.`,
+      },
+      { status: 429 },
+    );
+  }
+
+  let body: { func?: string; auth?: string[]; xdr?: string };
+  try {
+    body = (await request.json()) as { func?: string; auth?: string[]; xdr?: string };
+  } catch {
+    return NextResponse.json(
+      { success: false, errorCode: "INVALID_PARAMS", message: "Invalid JSON body." },
+      { status: 400 },
+    );
+  }
+
+  const server = createRpcServer();
+  const networkPassphrase = STELLAR_CONFIG.networkPassphrase;
+  const relayKp = Keypair.fromSecret(getRelaySecretKey());
+
+  try {
+    let txToSend: ReturnType<TransactionBuilder["build"]> | ReturnType<typeof TransactionBuilder.buildFeeBumpTransaction>;
+
+    if (typeof body.func === "string" && Array.isArray(body.auth)) {
+      const hostFunc = xdr.HostFunction.fromXDR(body.func, "base64");
+      const isCreate = hostFunc.type === "hostFunctionTypeCreateContractV2";
+
+      if (isCreate) {
+        // Verify wallet creation uses our approved v0.8.0 smart account WASM hash
+        const exec = hostFunc.createContractV2.executable;
+        const hashHex =
+          exec.type === "contractExecutableWasm"
+            ? Buffer.from(exec.wasmHash as unknown as Uint8Array).toString("hex").toLowerCase()
+            : "";
+        if (hashHex !== STELLAR_CONFIG.accountWasmHash.toLowerCase()) {
+          return NextResponse.json(
+            {
+              success: false,
+              errorCode: "UNAUTHORIZED",
+              message: "Relay only sponsors PocketCap smart account deployments.",
+            },
+            { status: 403 },
+          );
+        }
+      } else {
+        // Require a valid session cookie for non-deployment smart-account calls
+        const session = readSessionFromRequest(request);
+        if (!session) {
+          return NextResponse.json(
+            {
+              success: false,
+              errorCode: "UNAUTHORIZED",
+              message: "Sign in with your passkey first.",
+            },
+            { status: 401 },
+          );
+        }
+      }
+
+      const authEntries = body.auth.map((entryB64) =>
+        xdr.SorobanAuthorizationEntry.fromXDR(entryB64, "base64"),
+      );
+      const relayAccount = await server.getAccount(relayKp.publicKey());
+      const draft = new TransactionBuilder(relayAccount, {
+        fee: BASE_FEE,
+        networkPassphrase,
+      })
+        .addOperation(
+          Operation.invokeHostFunction({
+            func: hostFunc,
+            auth: authEntries,
+          }),
+        )
+        .setTimeout(30)
+        .build();
+
+      const sim = await server.simulateTransaction(draft);
+      if (!rpc.Api.isSimulationSuccess(sim)) {
+        const errText = rpc.Api.isSimulationError(sim) ? sim.error : "Simulation failed";
+        return NextResponse.json(
+          {
+            success: false,
+            errorCode: "SIMULATION_FAILED",
+            message: errText,
+          },
+          { status: 400 },
+        );
+      }
+
+      const assembled = rpc.assembleTransaction(draft, sim).build();
+      assembled.sign(relayKp);
+      txToSend = assembled;
+    } else if (typeof body.xdr === "string") {
+      const session = readSessionFromRequest(request);
+      if (!session) {
+        return NextResponse.json(
+          {
+            success: false,
+            errorCode: "UNAUTHORIZED",
+            message: "Sign in with your passkey first.",
+          },
+          { status: 401 },
+        );
+      }
+      const inner = TransactionBuilder.fromXdr(body.xdr, networkPassphrase);
+      if (!("operations" in inner)) {
+        return NextResponse.json(
+          { success: false, errorCode: "INVALID_XDR", message: "Expected an inner transaction." },
+          { status: 400 },
+        );
+      }
+      const feeBump = TransactionBuilder.buildFeeBumpTransaction(
+        relayKp.publicKey(),
+        "1000000",
+        inner as Parameters<typeof TransactionBuilder.buildFeeBumpTransaction>[2],
+        networkPassphrase,
+      );
+      feeBump.sign(relayKp);
+      txToSend = feeBump;
+    } else {
+      return NextResponse.json(
+        {
+          success: false,
+          errorCode: "INVALID_PARAMS",
+          message: "Provide either { func, auth } or { xdr }.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const sendResult = await server.sendTransaction(txToSend);
+    if (sendResult.status !== "PENDING") {
+      return NextResponse.json(
+        {
+          success: false,
+          errorCode: "ONCHAIN_FAILED",
+          message: `Network rejected transaction (${sendResult.status}).`,
+        },
+        { status: 400 },
+      );
+    }
+
+    // Wait briefly for confirmation so the caller receives a confirmed hash when possible
+    let status = "PENDING";
+    for (let i = 0; i < 20; i++) {
+      const txResult = await server.getTransaction(sendResult.hash);
+      if (txResult.status === "SUCCESS") {
+        status = "SUCCESS";
+        break;
+      }
+      if (txResult.status === "FAILED") {
+        return NextResponse.json(
+          {
+            success: false,
+            errorCode: "ONCHAIN_FAILED",
+            message: `Transaction ${sendResult.hash} failed on-chain.`,
+            data: { hash: sendResult.hash },
+          },
+          { status: 400 },
+        );
+      }
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        hash: sendResult.hash,
+        transactionId: sendResult.hash,
+        status,
+      },
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        errorCode: "ONCHAIN_FAILED",
+        message: error instanceof Error ? error.message : "Relay submission failed.",
+      },
+      { status: 500 },
+    );
+  }
+}
