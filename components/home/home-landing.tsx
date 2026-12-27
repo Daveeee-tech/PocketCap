@@ -329,73 +329,83 @@ export function HomeLanding({
                 transform: `translateX(0) translateY(${centerY}px) scale(${centerScale}) rotate(0deg)`,
               }}
             >
-              {/* Scene 0: Clean White Wallet + Denim Pocket (Hero view) */}
+              {/* Scene 0: Sleek Wallet Balance + Allowance & x402 Rates Screen */}
               <div
                 className={`timeline-scene ${activeScene === 0 ? "is-active" : ""}`}
               >
                 <div className="flex items-center justify-between text-[12px]">
-                  <strong className="font-display text-[15px] text-[#24367f]">
-                    {APP_CONFIG.name}
-                  </strong>
                   <span className="tabular-nums inline-flex items-center gap-1.5 rounded-full border border-[#d8dceb] bg-[#f3f5fa] px-2.5 py-1 text-[11px] font-semibold text-[#121738]">
                     <span className="active-dot h-1.5 w-1.5" />
                     CA6FXC...IGTB
                   </span>
+                  <span className="rounded-full bg-[#e9ecf5] px-2.5 py-1 text-[11px] font-semibold text-[#24367f]">
+                    Testnet
+                  </span>
                 </div>
 
-                <div className="pt-1">
-                  <div className="text-[12px]" style={{ color: "var(--text-muted)" }}>
-                    Wallet balance
+                <div className="pt-1 text-center">
+                  <div className="text-[12px] font-medium text-[#565d7d]">
+                    Total USDC balance
                   </div>
-                  <div className="font-display tabular-nums text-[36px] leading-none font-bold tracking-tight text-[#121738]">
+                  <div className="font-display tabular-nums mt-0.5 text-[40px] leading-none font-bold tracking-tight text-[#121738]">
                     $19.70
-                    <span className="ml-1.5 text-[13px] font-medium text-[#565d7d]">
-                      USDC
-                    </span>
+                  </div>
+                  <div className="tabular-nums mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-[#e7f5f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0e7a5a]">
+                    <span>$0.70 left in 24h cap</span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <div className="rounded-full bg-[#24367f] py-2 text-center text-[12px] font-semibold text-white">
                     Send
                   </div>
                   <div className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] py-2 text-center text-[12px] font-semibold text-[#121738]">
                     Receive
                   </div>
+                  <div className="rounded-full bg-[#f5b32e] py-2 text-center text-[12px] font-semibold text-[#121738]">
+                    Limit
+                  </div>
                 </div>
 
-                <div className="pocket-shell rounded-[16px_16px_28px_28px] px-4 pt-4 pb-4">
-                  <div className="stitch-line relative z-10 mb-2 flex items-baseline justify-between pt-2.5 text-[11px]">
+                {/* Compact Denim Allowance Strip */}
+                <div className="rounded-2xl bg-[#24367f] px-3.5 py-3 text-white">
+                  <div className="stitch-line mb-1.5 flex items-baseline justify-between pt-2 text-[11px]">
                     <span className="text-[#e6ebf8]">Daily limit (24h)</span>
-                    <strong className="tabular-nums text-[13px] text-[#f5b32e]">
-                      $1.00
+                    <strong className="tabular-nums text-[12px] text-[#f5b32e]">
+                      $0.30 / $1.00
                     </strong>
                   </div>
-                  <div className="font-display tabular-nums relative z-10 text-[24px] font-semibold text-white">
-                    $0.70 left
-                  </div>
-                  <div className="tabular-nums relative z-10 mt-0.5 mb-3 text-[11px] text-[#d7dff4]">
-                    $0.30 spent · Expires in 7 days
-                  </div>
-                  <div className="relative z-10 h-1.5 overflow-hidden rounded-full bg-white/20">
+                  <div className="h-1.5 overflow-hidden rounded-full bg-white/20">
                     <div className="h-full w-[70%] rounded-full bg-white" />
                   </div>
                 </div>
 
+                {/* Real x402 API Rates List */}
                 <div className="mt-auto space-y-2">
-                  <div className="flex items-center justify-between rounded-xl bg-[#f3f5fa] px-3 py-2 text-[12px]">
+                  <div className="flex items-center justify-between px-0.5 text-[11px] font-semibold text-[#565d7d]">
+                    <span>x402 service rates</span>
+                    <span>Per call</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border border-[#e3e6f2] bg-[#f8f9fc] px-3 py-2 text-[12px]">
+                    <div>
+                      <div className="font-semibold text-[#121738]">Weather</div>
+                      <div className="text-[11px] text-[#0e7a5a]">Under daily cap</div>
+                    </div>
+                    <strong className="tabular-nums text-[#121738]">$0.05</strong>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border border-[#e3e6f2] bg-[#f8f9fc] px-3 py-2 text-[12px]">
                     <div>
                       <div className="font-semibold text-[#121738]">Market brief</div>
-                      <div className="text-[11px] text-[#565d7d]">Agent · 2m ago</div>
+                      <div className="text-[11px] text-[#0e7a5a]">Under daily cap</div>
                     </div>
-                    <strong className="tabular-nums text-[#121738]">-$0.25</strong>
+                    <strong className="tabular-nums text-[#121738]">$0.25</strong>
                   </div>
-                  <div className="flex items-center justify-between rounded-xl bg-[#f3f5fa] px-3 py-2 text-[12px]">
+                  <div className="flex items-center justify-between rounded-xl border border-[#f5b32e]/60 bg-[#f5b32e]/10 px-3 py-2 text-[12px]">
                     <div>
-                      <div className="font-semibold text-[#121738]">Weather snapshot</div>
-                      <div className="text-[11px] text-[#565d7d]">Agent · 6m ago</div>
+                      <div className="font-semibold text-[#121738]">Premium report</div>
+                      <div className="text-[11px] text-[#8a5d00]">Passkey approval</div>
                     </div>
-                    <strong className="tabular-nums text-[#121738]">-$0.05</strong>
+                    <strong className="tabular-nums text-[#121738]">$2.00</strong>
                   </div>
                 </div>
               </div>
