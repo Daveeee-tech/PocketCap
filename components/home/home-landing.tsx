@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { APP_CONFIG } from "@/lib/config";
 
 interface HomeLandingProps {
@@ -11,6 +11,27 @@ interface HomeLandingProps {
   onSignIn: () => void;
 }
 
+const CHAPTERS = [
+  {
+    id: 1 as const,
+    step: "01 · Passkey sign-up",
+    title: "Create your smart wallet in seconds",
+    copy: 'Tap "Create wallet with passkey" and confirm with Face ID, Touch ID, or device PIN. No seed phrase to write down — our relay sponsors the Stellar Testnet deployment fee.',
+  },
+  {
+    id: 2 as const,
+    step: "02 · Daily allowance & x402",
+    title: "Set a cap and let the agent pay per call",
+    copy: "Pick a rolling 24-hour USDC limit ($1, $5, or $10). The agent buys allowlisted data via real HTTP 402 payments on Testnet, with every receipt and hash logged live.",
+  },
+  {
+    id: 3 as const,
+    step: "03 · Human-in-the-loop",
+    title: "Blocked over limit until you approve",
+    copy: 'If an item costs more than what is left, your smart account rejects it on-chain (error 3221). Tap "Approve with passkey" to raise the cap and let the agent retry.',
+  },
+] as const;
+
 export function HomeLanding({
   busy,
   error,
@@ -18,32 +39,79 @@ export function HomeLanding({
   onCreateWallet,
   onSignIn,
 }: HomeLandingProps) {
-  const [scene, setScene] = useState<1 | 2 | 3>(1);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [manualScene, setManualScene] = useState<0 | 1 | 2 | 3 | null>(null);
 
   useEffect(() => {
-    const chapters = document.querySelectorAll<HTMLElement>("[data-home-chapter]");
-    if (!chapters.length) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const num = Number((entry.target as HTMLElement).dataset.homeChapter);
-            if (num === 1 || num === 2 || num === 3) {
-              setScene(num);
-            }
-          }
-        }
-      },
-      { rootMargin: "-32% 0px -42% 0px", threshold: 0.1 },
-    );
-    chapters.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) return;
+
+    let rafId = 0;
+    const update = () => {
+      rafId = 0;
+      const el = trackRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const totalScrollable = Math.max(1, el.offsetHeight - window.innerHeight * 0.85);
+      const next = Math.min(1, Math.max(0, -rect.top / totalScrollable));
+      setScrollProgress(next);
+      setManualScene(null);
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(update);
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    update();
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
 
+  // Scroll timeline:
+  // 0.00 -> 0.18: All 3 hero mockups fanned out cleanly (Scene 0)
+  // 0.18 -> 0.36: Side cards smoothly glide inward & tuck behind center card
+  // 0.32 -> 0.56: Chapter 1 (Passkey sign-up) in crisp Denim blue glass
+  // 0.56 -> 0.78: Chapter 2 (Daily limit + x402 payment)
+  // 0.78 -> 1.00: Chapter 3 (Blocked + Passkey approval)
+  const collapse = Math.min(1, Math.max(0, (scrollProgress - 0.16) / 0.2));
+  const derivedScene: 0 | 1 | 2 | 3 =
+    scrollProgress >= 0.76
+      ? 3
+      : scrollProgress >= 0.52
+        ? 2
+        : scrollProgress >= 0.28
+          ? 1
+          : 0;
+  const activeScene = manualScene ?? derivedScene;
+  const effectiveCollapse = manualScene && manualScene > 0 ? 1 : collapse;
+
+  const sideShiftX = 54 * (1 - effectiveCollapse);
+  const sideRotate = 6 * (1 - effectiveCollapse);
+  const sideScale = 0.89 + effectiveCollapse * 0.05;
+  const sideY = 4 * (1 - effectiveCollapse);
+  const sideOpacity = Math.max(0, 1 - effectiveCollapse * 1.15);
+  const centerScale = 1 - effectiveCollapse * 0.05;
+  const centerY = -effectiveCollapse * 8;
+  const isBlueGlass = activeScene > 0;
+
+  const jumpToChapter = (chapter: 1 | 2 | 3) => {
+    setManualScene(chapter);
+    const el = document.querySelector(`[data-timeline-chapter="${chapter}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
+
   return (
-    <div className="mx-auto max-w-[1240px] px-6 pt-7 pb-16">
+    <div className="mx-auto max-w-[1240px] px-5 pt-7 pb-16 sm:px-6">
       {/* Top nav */}
-      <header className="mb-10 flex items-center justify-between gap-4">
+      <header className="mb-8 flex items-center justify-between gap-4">
         <div className="font-display flex items-center gap-2.5 text-[20px] font-bold text-[#24367f]">
           <span
             className="relative inline-block h-7 w-7 rounded-[8px_8px_12px_12px] bg-[#24367f]"
@@ -67,317 +135,289 @@ export function HomeLanding({
         </div>
       </header>
 
-      {/* 1. Opening Hero: Headline + CTAs + 3 fanned PocketCap UI mockups */}
-      <section className="mb-14 grid min-h-[540px] grid-cols-1 items-center gap-9 lg:grid-cols-[1fr_1.3fr]">
-        <div>
-          <h1 className="font-display mb-4 text-[38px] leading-[1.06] font-bold tracking-[-0.025em] lg:text-[52px]">
-            {APP_CONFIG.tagline}
-          </h1>
-          <p
-            className="mb-7 max-w-[470px] text-[16px] leading-[1.58]"
-            style={{ color: "var(--text-muted)" }}
-          >
-            Create a passkey smart wallet on Stellar Testnet, set a hard 24-hour
-            USDC limit, and let your AI agent pay for data per call while every
-            over-limit request waits for your passkey approval.
-          </p>
+      {/* UNIFIED VARIAL-STYLE HERO + SCROLL TIMELINE */}
+      <section
+        ref={trackRef}
+        className="mb-16 grid grid-cols-1 items-start gap-10 lg:grid-cols-[1fr_1.28fr]"
+      >
+        {/* Left column: Hero copy followed by interactive vertical timeline chapters */}
+        <div className="flex flex-col">
+          {/* Opening Hero copy */}
+          <div className="flex flex-col justify-center lg:min-h-[72vh]">
+            <h1 className="font-display mb-4 text-[38px] leading-[1.06] font-bold tracking-[-0.025em] text-[#121738] lg:text-[52px]">
+              {APP_CONFIG.tagline}
+            </h1>
+            <p
+              className="mb-7 max-w-[460px] text-[16px] leading-[1.6]"
+              style={{ color: "var(--text-muted)" }}
+            >
+              Create a passkey smart wallet on Stellar Testnet, set a hard
+              24-hour USDC limit, and let your AI agent pay for data per call
+              while every over-limit request waits for your passkey approval.
+            </p>
 
-          <div className="mb-4 flex flex-wrap gap-3">
-            <button
-              type="button"
-              disabled={busy || !passkeySupported}
-              onClick={onCreateWallet}
-              className="btn-glass btn-glass-primary"
-            >
-              {busy ? "Working..." : "Create wallet with passkey"}
-            </button>
-            <button
-              type="button"
-              disabled={busy || !passkeySupported}
-              onClick={onSignIn}
-              className="btn-glass btn-glass-secondary"
-            >
-              Sign in
-            </button>
+            <div className="mb-4 flex flex-wrap gap-3">
+              <button
+                type="button"
+                disabled={busy || !passkeySupported}
+                onClick={onCreateWallet}
+                className="btn-glass btn-glass-primary"
+              >
+                {busy ? "Working..." : "Create wallet with passkey"}
+              </button>
+              <button
+                type="button"
+                disabled={busy || !passkeySupported}
+                onClick={onSignIn}
+                className="btn-glass btn-glass-secondary"
+              >
+                Sign in
+              </button>
+            </div>
+
+            {!passkeySupported && (
+              <p className="mb-3 rounded-[10px] border border-[#be342a]/30 bg-[#fceceb] px-3.5 py-2.5 text-[13px] text-[#be342a]">
+                Passkeys are not supported in this browser. Open PocketCap in
+                Chrome, Safari, or Edge on a device with biometrics or a
+                security key.
+              </p>
+            )}
+
+            {error && (
+              <p
+                role="alert"
+                className="mb-3 rounded-[10px] border border-[#be342a]/30 bg-[#fceceb] px-3.5 py-2.5 text-[13px] text-[#be342a]"
+              >
+                {error}
+              </p>
+            )}
+
+            <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
+              {APP_CONFIG.testnetDisclaimer} Scroll down to walk through the flow.
+            </p>
           </div>
 
-          {!passkeySupported && (
-            <p className="mb-3 rounded-[10px] border border-[#be342a]/30 bg-[#fceceb] px-3.5 py-2.5 text-[13px] text-[#be342a]">
-              Passkeys are not supported in this browser. Open PocketCap in Chrome,
-              Safari, or Edge on a device with biometrics or a security key.
-            </p>
-          )}
-
-          {error && (
-            <p
-              role="alert"
-              className="mb-3 rounded-[10px] border border-[#be342a]/30 bg-[#fceceb] px-3.5 py-2.5 text-[13px] text-[#be342a]"
+          {/* Interactive Timeline Chapters */}
+          <div className="relative mt-10 flex flex-col gap-8 pl-6 lg:mt-16 lg:gap-32 lg:pb-32">
+            {/* Vertical timeline rail */}
+            <div
+              className="absolute top-3 bottom-6 left-1.5 w-[2px] rounded-full"
+              style={{ background: "var(--border)" }}
+              aria-hidden="true"
             >
-              {error}
-            </p>
-          )}
+              <div
+                className="w-full rounded-full bg-[#24367f] transition-[height] duration-150"
+                style={{
+                  height: `${Math.min(100, Math.max(8, scrollProgress * 115))}%`,
+                }}
+              />
+            </div>
 
-          <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
-            {APP_CONFIG.testnetDisclaimer} Scroll down to see how it works.
-          </p>
+            {CHAPTERS.map((ch) => {
+              const active = activeScene === ch.id;
+              return (
+                <button
+                  key={ch.id}
+                  type="button"
+                  data-timeline-chapter={ch.id}
+                  onClick={() => jumpToChapter(ch.id)}
+                  className="relative rounded-2xl border p-6 text-left transition-all duration-300"
+                  style={{
+                    borderColor: active ? "#24367f" : "var(--border)",
+                    background: active ? "#ffffff" : "rgba(255,255,255,0.65)",
+                    boxShadow: active
+                      ? "0 14px 32px rgba(18, 23, 56, 0.08)"
+                      : "none",
+                    opacity: active || activeScene === 0 ? 1 : 0.58,
+                  }}
+                >
+                  {/* Timeline node dot */}
+                  <span
+                    className="absolute top-7 -left-[25px] h-3.5 w-3.5 rounded-full border-2 transition-colors duration-300"
+                    style={{
+                      background: active ? "#f5b32e" : "#ffffff",
+                      borderColor: active ? "#24367f" : "var(--border)",
+                    }}
+                    aria-hidden="true"
+                  />
+                  <div className="font-display mb-1.5 text-[13px] font-bold text-[#24367f]">
+                    {ch.step}
+                  </div>
+                  <h2 className="font-display mb-2 text-[22px] font-semibold text-[#121738]">
+                    {ch.title}
+                  </h2>
+                  <p
+                    className="text-[14px] leading-relaxed"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    {ch.copy}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* 3-card UI Mockup Triad (1 straight center, 2 slanting flanks) */}
-        <div
-          className="triad-stage"
-          aria-label="PocketCap UI preview: Agent chat, Wallet pocket, and Owner approval"
-        >
-          {/* Left slanted card */}
-          <div className="triad-card triad-card-left">
-            <div className="flex items-center justify-between text-[12px]" style={{ color: "var(--text-muted)" }}>
-              <strong style={{ color: "var(--text)" }}>Agent chat</strong>
-              <span>x402 Testnet</span>
-            </div>
-            <div className="max-w-[88%] self-end rounded-[12px_12px_4px_12px] bg-[#24367f] px-3 py-2 text-[12px] text-white">
-              Buy the weather and market brief.
-            </div>
-            <div className="rounded-xl border p-2.5 text-[12px]" style={{ borderColor: "var(--border)" }}>
-              <div className="mb-1 flex justify-between font-semibold">
-                <span>Market brief</span>
-                <span className="tabular-nums">$0.25</span>
-              </div>
-              <div className="text-[11px] font-medium" style={{ color: "var(--paid)" }}>
-                Price received · Signed · Settled · Data delivered
-              </div>
-            </div>
-            <div className="rounded-xl border p-2.5 text-[12px]" style={{ borderColor: "var(--border)" }}>
-              <div className="mb-1 flex justify-between font-semibold">
-                <span>Weather snapshot</span>
-                <span className="tabular-nums">$0.05</span>
-              </div>
-              <div className="text-[11px] font-medium" style={{ color: "var(--paid)" }}>
-                Settled · 2a19...90be
-              </div>
-            </div>
+        {/* Right column: Persistent Sticky 3-Card Triad -> Smoothly transitions into Denim Blue Glass Walkthrough */}
+        <div className="flex flex-col items-center lg:sticky lg:top-10">
+          <div
+            className="triad-stage w-full"
+            aria-label="PocketCap interactive UI showcase"
+          >
+            <div className="triad-aura" aria-hidden="true" />
+
+            {/* Left slanted card: Agent Chat & x402 Receipts */}
             <div
-              className="mt-auto flex items-center justify-between rounded-[10px] px-2.5 py-2 text-[12px]"
-              style={{ background: "var(--bg)" }}
+              className="triad-card triad-card-left"
+              style={{
+                transform: `translateX(${-sideShiftX}%) translateY(${sideY}%) scale(${sideScale}) rotate(${-sideRotate}deg)`,
+                opacity: sideOpacity,
+                pointerEvents: sideOpacity < 0.2 ? "none" : "auto",
+              }}
             >
-              <div>
-                <div className="font-semibold">Lagos · 30°C</div>
-                <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                  Sample data · Paid on-chain
+              <div className="flex items-center justify-between text-[12px]">
+                <strong className="text-[#121738]">Agent chat</strong>
+                <span style={{ color: "var(--text-muted)" }}>x402 Testnet</span>
+              </div>
+
+              <div className="max-w-[88%] self-end rounded-[14px_14px_4px_14px] bg-[#24367f] px-3.5 py-2.5 text-[12px] text-white">
+                Buy the weather and market brief.
+              </div>
+
+              <div
+                className="rounded-2xl border p-3 text-[12px]"
+                style={{ borderColor: "var(--border)", background: "#f8f9fc" }}
+              >
+                <div className="mb-1 flex justify-between font-semibold text-[#121738]">
+                  <span>Market brief</span>
+                  <span className="tabular-nums">$0.25</span>
+                </div>
+                <div className="text-[11px] font-medium text-[#0e7a5a]">
+                  Price received · Signed · Settled · Delivered
                 </div>
               </div>
-              <span
-                className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                style={{ background: "var(--paid-bg)", color: "var(--paid)" }}
-              >
-                Paid
-              </span>
-            </div>
-          </div>
 
-          {/* Center straight foreground card */}
-          <div className="triad-card triad-card-center">
-            <div className="flex items-center justify-between text-[12px]">
-              <strong className="font-display text-[14px] text-[#24367f]">
-                {APP_CONFIG.name}
-              </strong>
-              <span
-                className="tabular-nums inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold"
-                style={{ borderColor: "var(--border)", background: "var(--bg)" }}
+              <div
+                className="rounded-2xl border p-3 text-[12px]"
+                style={{ borderColor: "var(--border)", background: "#f8f9fc" }}
               >
-                <span className="active-dot h-1.5 w-1.5" />
-                CA6FXC...IGTB
-              </span>
-            </div>
-
-            <div>
-              <div className="text-[12px]" style={{ color: "var(--text-muted)" }}>
-                Wallet balance
+                <div className="mb-1 flex justify-between font-semibold text-[#121738]">
+                  <span>Weather snapshot</span>
+                  <span className="tabular-nums">$0.05</span>
+                </div>
+                <div className="tabular-nums text-[11px] font-medium text-[#0e7a5a]">
+                  Settled · 2a19...90be
+                </div>
               </div>
-              <div className="font-display tabular-nums text-[32px] leading-tight font-bold">
-                $19.70
-                <span className="ml-1 text-[13px] font-medium" style={{ color: "var(--text-muted)" }}>
-                  USDC
+
+              <div className="mt-auto flex items-center justify-between rounded-xl bg-[#f3f5fa] px-3 py-2.5 text-[12px]">
+                <div>
+                  <div className="font-semibold text-[#121738]">Lagos · 30°C</div>
+                  <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                    Sample data · Paid on-chain
+                  </div>
+                </div>
+                <span className="rounded-full bg-[#e7f5f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0e7a5a]">
+                  Paid
                 </span>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-full bg-[#24367f] py-2 text-center text-[12px] font-semibold text-white">
-                Send
-              </div>
-              <div
-                className="rounded-full border py-2 text-center text-[12px] font-semibold"
-                style={{ borderColor: "var(--border)", background: "var(--bg)" }}
-              >
-                Receive
-              </div>
-            </div>
-
-            <div className="pocket-shell rounded-[14px_14px_26px_26px] px-3.5 pt-3.5 pb-4">
-              <div className="stitch-line relative z-10 mb-2 flex items-baseline justify-between pt-2.5 text-[11px]">
-                <span>Daily limit (24h)</span>
-                <strong className="tabular-nums text-[13px] text-[#f5b32e]">$1.00</strong>
-              </div>
-              <div className="font-display tabular-nums relative z-10 text-[22px] font-semibold">
-                $0.70 left
-              </div>
-              <div className="tabular-nums relative z-10 mt-0.5 mb-2.5 text-[11px] text-[#d7dff4]">
-                $0.30 spent · Expires in 7 days
-              </div>
-              <div className="relative z-10 h-1.5 overflow-hidden rounded-full bg-white/20">
-                <div className="h-full w-[70%] rounded-full bg-white" />
-              </div>
-            </div>
-
+            {/* Center straight foreground card: morphs from crisp white Wallet into Denim Blue Glass Timeline */}
             <div
-              className="flex items-center justify-between rounded-[10px] px-2.5 py-2 text-[12px]"
-              style={{ background: "var(--bg)" }}
+              className={`triad-card triad-card-center transition-colors duration-500 ${
+                isBlueGlass ? "blue-glass-panel" : ""
+              }`}
+              style={{
+                transform: `translateX(0) translateY(${centerY}px) scale(${centerScale}) rotate(0deg)`,
+              }}
             >
-              <div>
-                <div className="font-semibold">Market brief</div>
-                <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                  Agent · 2m ago
-                </div>
-              </div>
-              <strong className="tabular-nums">-$0.25</strong>
-            </div>
-          </div>
-
-          {/* Right slanted card */}
-          <div className="triad-card triad-card-right">
-            <div className="flex items-center justify-between text-[12px]">
-              <strong>Owner approval</strong>
-              <span
-                className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                style={{ background: "var(--stop-bg)", color: "var(--stop)" }}
-              >
-                Blocked
-              </span>
-            </div>
-
-            <div className="rounded-xl border-2 border-dashed border-[#f5b32e] bg-[#f5b32e]/15 p-2.5 text-[12px] font-semibold">
-              Premium report ($2.00) is $1.30 over your daily cap
-            </div>
-
-            <div className="flex flex-col gap-2.5 rounded-[14px] border-2 border-[#f5b32e] p-3">
-              <div>
-                <div className="text-[13px] font-bold">Limit increase requested</div>
-                <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                  Smart account refused payment on-chain (error 3221).
-                </div>
-              </div>
+              {/* Scene 0: Clean White Wallet + Denim Pocket (Hero view) */}
               <div
-                className="tabular-nums grid grid-cols-3 gap-1.5 rounded-lg p-2 text-[11px]"
-                style={{ background: "var(--bg)" }}
+                className={`timeline-scene ${activeScene === 0 ? "is-active" : ""}`}
               >
-                <div>
-                  <div style={{ color: "var(--text-muted)" }}>Current</div>
-                  <strong>$1.00</strong>
-                </div>
-                <div>
-                  <div style={{ color: "var(--text-muted)" }}>Spent</div>
-                  <strong>$0.30</strong>
-                </div>
-                <div>
-                  <div style={{ color: "var(--text-muted)" }}>New</div>
-                  <strong>$3.00</strong>
-                </div>
-              </div>
-              <div className="rounded-full bg-[#f5b32e] py-2 text-center text-[12px] font-semibold text-[#121738]">
-                Approve with passkey
-              </div>
-            </div>
-
-            <div
-              className="mt-auto flex items-center justify-between rounded-[10px] px-2.5 py-2 text-[12px]"
-              style={{ background: "var(--bg)" }}
-            >
-              <div>
-                <div className="font-semibold">No fake hash</div>
-                <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                  Refused at simulation
-                </div>
-              </div>
-              <span
-                className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                style={{ background: "var(--stop-bg)", color: "var(--stop)" }}
-              >
-                3221
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Scroll-driven Interactive Showcase (after the 3 hero mockups) */}
-      <section
-        className="mb-16 grid grid-cols-1 items-start gap-10 border-t pt-16 lg:grid-cols-[1fr_1.1fr]"
-        style={{ borderColor: "var(--border)" }}
-      >
-        <div className="flex flex-col gap-6 lg:gap-28 lg:pt-6 lg:pb-20">
-          {[
-            {
-              id: 1 as const,
-              tag: "01 · Passkey sign-up",
-              title: "Create your smart wallet in seconds",
-              copy: 'Tap "Create wallet with passkey" and confirm with Face ID, Touch ID, or device PIN. No seed phrase to write down — our relay sponsors the Stellar Testnet deployment fee.',
-            },
-            {
-              id: 2 as const,
-              tag: "02 · Daily allowance & x402",
-              title: "Set a cap and let the agent pay per call",
-              copy: "Pick a rolling 24-hour USDC limit ($1, $5, or $10). The agent buys allowlisted data via real HTTP 402 payments on Testnet, with every receipt and hash logged live.",
-            },
-            {
-              id: 3 as const,
-              tag: "03 · Human-in-the-loop",
-              title: "Blocked over limit until you approve",
-              copy: 'If an item costs more than what is left, your smart account rejects it on-chain (error 3221). Tap "Approve with passkey" to raise the cap and let the agent retry.',
-            },
-          ].map((item) => {
-            const active = scene === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-home-chapter={item.id}
-                onClick={() => setScene(item.id)}
-                className="rounded-2xl border p-6 text-left transition-all duration-300"
-                style={{
-                  borderColor: active ? "#24367f" : "var(--border)",
-                  background: "var(--surface)",
-                  opacity: active ? 1 : 0.62,
-                }}
-              >
-                <div className="font-display mb-1.5 text-[13px] font-bold text-[#24367f]">
-                  {item.tag}
-                </div>
-                <h2 className="font-display mb-2 text-[22px] font-semibold">
-                  {item.title}
-                </h2>
-                <p className="text-[14px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
-                  {item.copy}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Sticky animated walkthrough preview card (Crisp Denim Blue Glass) */}
-        <div className="flex flex-col items-center lg:sticky lg:top-10">
-          <div className="blue-glass-panel relative h-[500px] w-[296px] overflow-hidden rounded-[24px] p-4">
-            {scene === 1 && (
-              <div className="relative z-10 flex h-full flex-col gap-3 text-white">
-                <div className="tap-cursor tap-signup" aria-hidden="true" />
                 <div className="flex items-center justify-between text-[12px]">
-                  <strong className="font-display text-[14px] text-white">
+                  <strong className="font-display text-[15px] text-[#24367f]">
                     {APP_CONFIG.name}
                   </strong>
-                  <span className="rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                    Sign up
+                  <span className="tabular-nums inline-flex items-center gap-1.5 rounded-full border border-[#d8dceb] bg-[#f3f5fa] px-2.5 py-1 text-[11px] font-semibold text-[#121738]">
+                    <span className="active-dot h-1.5 w-1.5" />
+                    CA6FXC...IGTB
+                  </span>
+                </div>
+
+                <div className="pt-1">
+                  <div className="text-[12px]" style={{ color: "var(--text-muted)" }}>
+                    Wallet balance
+                  </div>
+                  <div className="font-display tabular-nums text-[36px] leading-none font-bold tracking-tight text-[#121738]">
+                    $19.70
+                    <span className="ml-1.5 text-[13px] font-medium text-[#565d7d]">
+                      USDC
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-full bg-[#24367f] py-2 text-center text-[12px] font-semibold text-white">
+                    Send
+                  </div>
+                  <div className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] py-2 text-center text-[12px] font-semibold text-[#121738]">
+                    Receive
+                  </div>
+                </div>
+
+                <div className="pocket-shell rounded-[16px_16px_28px_28px] px-4 pt-4 pb-4">
+                  <div className="stitch-line relative z-10 mb-2 flex items-baseline justify-between pt-2.5 text-[11px]">
+                    <span className="text-[#e6ebf8]">Daily limit (24h)</span>
+                    <strong className="tabular-nums text-[13px] text-[#f5b32e]">
+                      $1.00
+                    </strong>
+                  </div>
+                  <div className="font-display tabular-nums relative z-10 text-[24px] font-semibold text-white">
+                    $0.70 left
+                  </div>
+                  <div className="tabular-nums relative z-10 mt-0.5 mb-3 text-[11px] text-[#d7dff4]">
+                    $0.30 spent · Expires in 7 days
+                  </div>
+                  <div className="relative z-10 h-1.5 overflow-hidden rounded-full bg-white/20">
+                    <div className="h-full w-[70%] rounded-full bg-white" />
+                  </div>
+                </div>
+
+                <div className="mt-auto space-y-2">
+                  <div className="flex items-center justify-between rounded-xl bg-[#f3f5fa] px-3 py-2 text-[12px]">
+                    <div>
+                      <div className="font-semibold text-[#121738]">Market brief</div>
+                      <div className="text-[11px] text-[#565d7d]">Agent · 2m ago</div>
+                    </div>
+                    <strong className="tabular-nums text-[#121738]">-$0.25</strong>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl bg-[#f3f5fa] px-3 py-2 text-[12px]">
+                    <div>
+                      <div className="font-semibold text-[#121738]">Weather snapshot</div>
+                      <div className="text-[11px] text-[#565d7d]">Agent · 6m ago</div>
+                    </div>
+                    <strong className="tabular-nums text-[#121738]">-$0.05</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Scene 1 (Denim Blue Glass): Passkey Sign-Up Walkthrough */}
+              <div
+                className={`timeline-scene text-white ${activeScene === 1 ? "is-active" : ""}`}
+              >
+                <div className="tap-cursor tap-signup" aria-hidden="true" />
+                <div className="flex items-center justify-between text-[12px]">
+                  <strong className="font-display text-[15px] text-white">
+                    {APP_CONFIG.name}
+                  </strong>
+                  <span className="rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold">
+                    Step 1 · Sign up
                   </span>
                 </div>
                 <div className="pt-2">
-                  <div className="font-display text-[20px] font-bold text-white">
+                  <div className="font-display text-[22px] leading-tight font-bold">
                     Passkey smart wallet
                   </div>
                   <div className="mt-1 text-[12px] text-[#d7dff4]">
@@ -387,21 +427,17 @@ export function HomeLanding({
                 <div className="rounded-full bg-[#f5b32e] py-2.5 text-center text-[13px] font-semibold text-[#121738]">
                   Create wallet with passkey
                 </div>
-                <div className="rounded-2xl border border-white/20 bg-white/10 p-3.5 text-center">
-                  <div className="text-[12px] font-bold text-white">
-                    Device passkey confirmed
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-[#d7dff4]">
-                    Touch ID / Face ID verified
+                <div className="rounded-2xl border border-white/20 bg-white/10 p-4 text-center">
+                  <div className="text-[13px] font-bold">Device passkey confirmed</div>
+                  <div className="mt-1 text-[11px] text-[#d7dff4]">
+                    Touch ID / Face ID verified on-chain
                   </div>
                 </div>
-                <div className="mt-auto flex items-center justify-between rounded-xl border border-[#4fd1a5]/35 bg-[#4fd1a5]/15 px-3 py-2.5 text-[12px]">
+                <div className="mt-auto flex items-center justify-between rounded-xl border border-[#4fd1a5]/40 bg-[#4fd1a5]/15 px-3.5 py-3 text-[12px]">
                   <div className="flex items-center gap-2">
                     <span className="active-dot" />
                     <div>
-                      <div className="font-semibold text-[#4fd1a5]">
-                        Wallet active
-                      </div>
+                      <div className="font-semibold text-[#4fd1a5]">Wallet active</div>
                       <div className="tabular-nums text-[11px] text-white/90">
                         CA6FXC...IGTB · $0.00 fee
                       </div>
@@ -410,13 +446,14 @@ export function HomeLanding({
                   <span className="font-semibold text-[#4fd1a5]">Live</span>
                 </div>
               </div>
-            )}
 
-            {scene === 2 && (
-              <div className="relative z-10 flex h-full flex-col gap-3 text-white">
+              {/* Scene 2 (Denim Blue Glass): Daily Limit & x402 Payment */}
+              <div
+                className={`timeline-scene text-white ${activeScene === 2 ? "is-active" : ""}`}
+              >
                 <div className="tap-cursor tap-pay" aria-hidden="true" />
                 <div className="flex items-center justify-between text-[12px]">
-                  <strong className="font-display text-[14px] text-white">
+                  <strong className="font-display text-[15px] text-white">
                     Daily limit
                   </strong>
                   <span className="tabular-nums rounded-full border border-[#f5b32e]/50 bg-[#f5b32e]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#f5b32e]">
@@ -424,7 +461,7 @@ export function HomeLanding({
                   </span>
                 </div>
                 <div className="tabular-nums grid grid-cols-3 gap-2 text-center text-[12px] font-semibold">
-                  <div className="rounded-lg border-2 border-[#f5b32e] bg-[#f5b32e]/25 py-2 text-white">
+                  <div className="rounded-lg border-2 border-[#f5b32e] bg-[#f5b32e]/25 py-2">
                     $1
                   </div>
                   <div className="rounded-lg border border-white/20 bg-white/10 py-2 text-white/85">
@@ -434,20 +471,20 @@ export function HomeLanding({
                     $10
                   </div>
                 </div>
-                <div className="rounded-[14px_14px_24px_24px] border border-white/20 bg-white/10 p-3.5">
+                <div className="rounded-2xl border border-white/20 bg-white/10 p-3.5">
                   <div className="stitch-line mb-1.5 flex justify-between pt-2 text-[11px]">
                     <span className="text-[#e6ebf8]">Agent allowance</span>
                     <strong className="tabular-nums text-[#f5b32e]">$1.00</strong>
                   </div>
-                  <div className="font-display tabular-nums text-[20px] font-semibold text-white">
+                  <div className="font-display tabular-nums text-[22px] font-semibold">
                     $0.75 left
                   </div>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/20">
                     <div className="h-full w-3/4 rounded-full bg-white" />
                   </div>
                 </div>
-                <div className="rounded-xl border border-white/20 bg-white/10 p-2.5 text-[12px]">
-                  <div className="mb-1 flex justify-between font-semibold text-white">
+                <div className="rounded-xl border border-white/20 bg-white/10 p-3 text-[12px]">
+                  <div className="mb-1 flex justify-between font-semibold">
                     <span>Market brief</span>
                     <span className="tabular-nums">$0.25</span>
                   </div>
@@ -457,7 +494,7 @@ export function HomeLanding({
                 </div>
                 <div className="mt-auto flex items-center justify-between rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 text-[12px]">
                   <div>
-                    <div className="font-semibold text-white">Testnet hash verified</div>
+                    <div className="font-semibold">Testnet hash verified</div>
                     <div className="tabular-nums text-[11px] text-[#d7dff4]">
                       8f4a...c21d
                     </div>
@@ -467,22 +504,25 @@ export function HomeLanding({
                   </span>
                 </div>
               </div>
-            )}
 
-            {scene === 3 && (
-              <div className="relative z-10 flex h-full flex-col gap-3 text-white">
+              {/* Scene 3 (Denim Blue Glass): Over-Limit Block + Passkey Approval */}
+              <div
+                className={`timeline-scene text-white ${activeScene === 3 ? "is-active" : ""}`}
+              >
                 <div className="tap-cursor tap-approve" aria-hidden="true" />
                 <div className="flex items-center justify-between text-[12px]">
-                  <strong className="text-white">Owner approval</strong>
-                  <span className="rounded-full bg-[#ff8a7a]/20 px-2 py-0.5 text-[11px] font-semibold text-[#ff8a7a]">
+                  <strong>Owner approval</strong>
+                  <span className="rounded-full bg-[#ff8a7a]/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#ff8a7a]">
                     Blocked · 3221
                   </span>
                 </div>
-                <div className="rounded-xl border-2 border-dashed border-[#f5b32e] bg-[#f5b32e]/15 p-2.5 text-[12px] font-semibold text-white">
+                <div className="rounded-xl border-2 border-dashed border-[#f5b32e] bg-[#f5b32e]/15 p-3 text-[12px] font-semibold">
                   Premium report ($2.00) exceeds $0.70 left
                 </div>
-                <div className="flex flex-col gap-2.5 rounded-[14px] border-2 border-[#f5b32e] bg-white/10 p-3">
-                  <div className="text-[13px] font-bold text-white">Raise daily limit to $3.00?</div>
+                <div className="flex flex-col gap-2.5 rounded-2xl border-2 border-[#f5b32e] bg-white/10 p-3.5">
+                  <div className="text-[13px] font-bold">
+                    Raise daily limit to $3.00?
+                  </div>
                   <div className="tabular-nums grid grid-cols-3 gap-1.5 rounded-lg bg-white/10 p-2 text-[11px]">
                     <div>
                       <div className="text-[#d7dff4]">Now</div>
@@ -501,30 +541,102 @@ export function HomeLanding({
                     Approve with passkey
                   </div>
                 </div>
-                <div className="mt-auto flex items-center justify-between rounded-xl border border-[#4fd1a5]/35 bg-[#4fd1a5]/15 px-3 py-2.5 text-[12px]">
+                <div className="mt-auto flex items-center justify-between rounded-xl border border-[#4fd1a5]/40 bg-[#4fd1a5]/15 px-3 py-2.5 text-[12px]">
                   <div>
                     <div className="font-semibold text-[#4fd1a5]">
                       Limit raised to $3.00
                     </div>
-                    <div className="text-[11px] text-white/90">Agent retries &amp; settles $2.00</div>
+                    <div className="text-[11px] text-white/90">
+                      Agent retries &amp; settles $2.00
+                    </div>
                   </div>
                   <span className="font-semibold text-[#4fd1a5]">Done</span>
                 </div>
               </div>
-            )}
+            </div>
+
+            {/* Right slanted card: Over-Limit Block & Passkey Approval */}
+            <div
+              className="triad-card triad-card-right"
+              style={{
+                transform: `translateX(${sideShiftX}%) translateY(${sideY}%) scale(${sideScale}) rotate(${sideRotate}deg)`,
+                opacity: sideOpacity,
+                pointerEvents: sideOpacity < 0.2 ? "none" : "auto",
+              }}
+            >
+              <div className="flex items-center justify-between text-[12px]">
+                <strong className="text-[#121738]">Owner approval</strong>
+                <span className="rounded-full bg-[#fceceb] px-2.5 py-0.5 text-[11px] font-semibold text-[#be342a]">
+                  Blocked
+                </span>
+              </div>
+
+              <div className="rounded-2xl border-2 border-dashed border-[#f5b32e] bg-[#f5b32e]/15 p-3 text-[12px] font-semibold text-[#121738]">
+                Premium report ($2.00) is $1.30 over your daily cap
+              </div>
+
+              <div className="flex flex-col gap-3 rounded-2xl border-2 border-[#f5b32e] bg-white p-3.5">
+                <div>
+                  <div className="text-[13px] font-bold text-[#121738]">
+                    Limit increase requested
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#565d7d]">
+                    Smart account refused payment on-chain (error 3221).
+                  </div>
+                </div>
+                <div className="tabular-nums grid grid-cols-3 gap-1.5 rounded-lg bg-[#f3f5fa] p-2 text-[11px]">
+                  <div>
+                    <div className="text-[#565d7d]">Current</div>
+                    <strong className="text-[#121738]">$1.00</strong>
+                  </div>
+                  <div>
+                    <div className="text-[#565d7d]">Spent</div>
+                    <strong className="text-[#121738]">$0.30</strong>
+                  </div>
+                  <div>
+                    <div className="text-[#565d7d]">New</div>
+                    <strong className="text-[#121738]">$3.00</strong>
+                  </div>
+                </div>
+                <div className="rounded-full bg-[#f5b32e] py-2.5 text-center text-[12px] font-semibold text-[#121738]">
+                  Approve with passkey
+                </div>
+              </div>
+
+              <div className="mt-auto flex items-center justify-between rounded-xl bg-[#f3f5fa] px-3 py-2.5 text-[12px]">
+                <div>
+                  <div className="font-semibold text-[#121738]">No fake hash</div>
+                  <div className="text-[11px] text-[#565d7d]">
+                    Refused at simulation
+                  </div>
+                </div>
+                <span className="rounded-full bg-[#fceceb] px-2.5 py-0.5 text-[11px] font-semibold text-[#be342a]">
+                  3221
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div className="mt-4 flex gap-2" role="tablist" aria-label="Walkthrough scenes">
-            {([1, 2, 3] as const).map((n) => (
+          {/* Interactive Timeline Pills below stage */}
+          <div
+            className="mt-3 flex items-center gap-2"
+            role="tablist"
+            aria-label="Preview timeline"
+          >
+            {([0, 1, 2, 3] as const).map((n) => (
               <button
                 key={n}
                 type="button"
-                aria-label={`Scene ${n}`}
-                onClick={() => setScene(n)}
+                aria-label={n === 0 ? "Overview" : `Step ${n}`}
+                onClick={() =>
+                  n === 0
+                    ? (setManualScene(0), window.scrollTo({ top: 0, behavior: "smooth" }))
+                    : jumpToChapter(n)
+                }
                 className="h-1.5 rounded-full transition-all duration-200"
                 style={{
-                  width: scene === n ? 40 : 24,
-                  background: scene === n ? "#24367f" : "var(--border)",
+                  width: activeScene === n ? 36 : 18,
+                  background: activeScene === n ? "#24367f" : "var(--border)",
                 }}
               />
             ))}
@@ -532,14 +644,15 @@ export function HomeLanding({
         </div>
       </section>
 
-      {/* 3. Built for anyone letting an agent spend + Closing CTA */}
+      {/* Built for anyone letting an agent spend + Closing Denim Blue Glass CTA */}
       <section className="border-t pt-14" style={{ borderColor: "var(--border)" }}>
         <div className="mb-6 max-w-[560px]">
-          <h2 className="font-display mb-2 text-[30px] leading-tight font-bold">
+          <h2 className="font-display mb-2 text-[30px] leading-tight font-bold text-[#121738]">
             Built for anyone letting an agent spend
           </h2>
           <p className="text-[15px]" style={{ color: "var(--text-muted)" }}>
-            Keep full ownership in your passkey while your agent pays for APIs inside a hard on-chain allowance.
+            Keep full ownership in your passkey while your agent pays for APIs
+            inside a hard on-chain allowance.
           </p>
         </div>
 
@@ -563,7 +676,7 @@ export function HomeLanding({
               className="rounded-2xl border p-5"
               style={{ borderColor: "var(--border)", background: "var(--surface)" }}
             >
-              <h3 className="font-display mb-1.5 text-[17px] font-semibold">
+              <h3 className="font-display mb-1.5 text-[17px] font-semibold text-[#121738]">
                 {card.title}
               </h3>
               <p className="text-[14px]" style={{ color: "var(--text-muted)" }}>
@@ -573,16 +686,17 @@ export function HomeLanding({
           ))}
         </div>
 
-        <div className="pocket-shell flex flex-wrap items-center justify-between gap-5 rounded-[20px] p-7">
-          <div className="relative z-10">
+        <div className="blue-glass-panel flex flex-wrap items-center justify-between gap-5 rounded-[20px] p-7">
+          <div>
             <h3 className="font-display mb-1 text-[24px] font-bold text-white">
               Try {APP_CONFIG.name} on {APP_CONFIG.networkLabel}
             </h3>
             <p className="text-[14px] text-[#d7dff4]">
-              Create a passkey smart wallet, claim free test USDC, and test a real x402 payment in under a minute.
+              Create a passkey smart wallet, claim free test USDC, and test a
+              real x402 payment in under a minute.
             </p>
           </div>
-          <div className="relative z-10 flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-3">
             <button
               type="button"
               disabled={busy || !passkeySupported}
