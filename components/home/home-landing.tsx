@@ -74,30 +74,27 @@ export function HomeLanding({
   }, []);
 
   // Scroll timeline:
-  // 0.00 -> 0.18: All 3 hero mockups fanned out cleanly (Scene 0)
-  // 0.18 -> 0.36: Side cards smoothly glide inward & tuck behind center card
-  // 0.32 -> 0.56: Chapter 1 (Passkey sign-up) in crisp Denim blue glass
-  // 0.56 -> 0.78: Chapter 2 (Daily limit + x402 payment)
-  // 0.78 -> 1.00: Chapter 3 (Blocked + Passkey approval)
-  const collapse = Math.min(1, Math.max(0, (scrollProgress - 0.16) / 0.2));
+  // All 3 fanned mockup cards ALWAYS stay visible (never hidden/removed).
+  // As you scroll down, the side cards subtly breathe inward while the center card
+  // transitions smoothly into the Denim blue glass walkthrough scenes (1 -> 2 -> 3).
   const derivedScene: 0 | 1 | 2 | 3 =
-    scrollProgress >= 0.76
+    scrollProgress >= 0.72
       ? 3
-      : scrollProgress >= 0.52
+      : scrollProgress >= 0.48
         ? 2
-        : scrollProgress >= 0.28
+        : scrollProgress >= 0.24
           ? 1
           : 0;
   const activeScene = manualScene ?? derivedScene;
-  const effectiveCollapse = manualScene && manualScene > 0 ? 1 : collapse;
+  const subtleMotion = Math.sin(scrollProgress * Math.PI);
 
-  const sideShiftX = 54 * (1 - effectiveCollapse);
-  const sideRotate = 6 * (1 - effectiveCollapse);
-  const sideScale = 0.89 + effectiveCollapse * 0.05;
-  const sideY = 4 * (1 - effectiveCollapse);
-  const sideOpacity = Math.max(0, 1 - effectiveCollapse * 1.15);
-  const centerScale = 1 - effectiveCollapse * 0.05;
-  const centerY = -effectiveCollapse * 8;
+  const sideShiftX = 54 - subtleMotion * 6; // stays fanned out (54% <-> 48%)
+  const sideRotate = 6 - subtleMotion * 1.2; // stays slanted (6deg <-> 4.8deg)
+  const sideScale = 0.9;
+  const sideY = 4 + subtleMotion * 1.5;
+  const sideOpacity = 1; // always visible
+  const centerScale = 1 + subtleMotion * 0.02;
+  const centerY = -subtleMotion * 6;
   const isBlueGlass = activeScene > 0;
 
   const jumpToChapter = (chapter: 1 | 2 | 3) => {
