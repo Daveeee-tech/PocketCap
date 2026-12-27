@@ -297,7 +297,7 @@ export function PocketCapWorkspace() {
       <main className="mx-auto grid max-w-[1240px] grid-cols-1 items-start gap-6 px-4 pt-6 sm:px-6 lg:grid-cols-[180px_minmax(0,1fr)_390px]">
         {/* Left Navigation Rail (Desktop) */}
         <aside className="hidden flex-col gap-1.5 pt-1 lg:flex">
-          <div className="font-display flex items-center gap-2.5 px-3 pt-1 pb-5 text-[20px] font-bold text-[#24367f] dark:text-[#f3f5fa]">
+          <div className="font-display flex items-center gap-2.5 px-3 pt-1 pb-5 text-[20px] font-bold text-[#24367f]">
             <span
               className="relative inline-block h-7 w-7 rounded-[8px_8px_12px_12px] bg-[#24367f]"
               aria-hidden="true"
@@ -343,7 +343,7 @@ export function PocketCapWorkspace() {
         >
           {/* Mobile header */}
           <div className="mb-4 flex items-center justify-between lg:hidden">
-            <div className="font-display flex items-center gap-2 text-[18px] font-bold text-[#24367f] dark:text-[#f3f5fa]">
+            <div className="font-display flex items-center gap-2 text-[18px] font-bold text-[#24367f]">
               <span className="relative inline-block h-6 w-6 rounded-[7px_7px_10px_10px] bg-[#24367f]">
                 <span className="stitch-line absolute top-[6px] right-1 left-1" />
               </span>
