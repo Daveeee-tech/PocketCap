@@ -151,13 +151,60 @@ export async function buildAndSignSmartAccountX402Payment(
     // Re-simulate with signed auth: smart account executes __check_auth + spending_limit policy here!
     const finalSim = await server.simulateTransaction(txWithAuth);
     if (!rpc.Api.isSimulationSuccess(finalSim)) {
-      const errMsg = rpc.Api.isSimulationError(finalSim)
+      const baseErr = rpc.Api.isSimulationError(finalSim)
         ? finalSim.error
         : "Smart account rejected payment during simulation";
+      const eventDiagnostics =
+        rpc.Api.isSimulationError(finalSim) && Array.isArray(finalSim.events)
+          ? finalSim.events.map((ev) => ev.toXDR("base64")).join(" ")
+          : "";
+      const eventText =
+        rpc.Api.isSimulationError(finalSim) && Array.isArray(finalSim.events)
+          ? finalSim.events
+              .map((ev) => {
+                try {
+                  return JSON.stringify(ev.event.body.v0.data);
+                } catch {
+                  return "";
+                }
+              })
+              .join(" ")
+          : "";
+      const combined = `${baseErr} ${eventText} ${eventDiagnostics}`;
+      // Also check decoded contract error directly from diagnostic events
+      let detectedCode: number | null = null;
+      if (rpc.Api.isSimulationError(finalSim) && Array.isArray(finalSim.events)) {
+        for (const ev of finalSim.events) {
+          try {
+            const data = ev.event.body.v0.data;
+            if (data.type === "scvError" && data.error.type === "sceContract") {
+              detectedCode = data.error.contractCode;
+              break;
+            }
+            if (data.type === "scvVec" && Array.isArray(data.vec)) {
+              for (const item of data.vec) {
+                if (item.type === "scvError" && item.error.type === "sceContract") {
+                  detectedCode = item.error.contractCode;
+                  break;
+                }
+              }
+            }
+          } catch {
+            // ignore non-contract diagnostic events
+          }
+          if (detectedCode !== null) break;
+        }
+      }
+      const rawError =
+        detectedCode !== null
+          ? `${baseErr} (Error(Contract, #${detectedCode}))`
+          : baseErr;
       return {
         ok: false,
-        rawError: errMsg,
-        decodedError: decodeSmartAccountError(errMsg),
+        rawError,
+        decodedError: decodeSmartAccountError(
+          detectedCode !== null ? `Error(Contract, #${detectedCode})` : combined,
+        ),
       };
     }
 

@@ -161,9 +161,9 @@ async function main() {
   const agentSigner = new Ed25519Signer(agentKp, STELLAR_CONFIG.ed25519VerifierAddress);
 
   const treasuryBal = await getUsdcBalanceBaseUnits(treasuryKp.publicKey(), server);
-  if (treasuryBal < 10_000_000n) {
+  if (treasuryBal < 30_000_000n) {
     throw new Error(
-      `Treasury (${treasuryKp.publicKey()}) needs at least $1.00 Testnet USDC from https://faucet.circle.com/ (Stellar Testnet). Current balance: ${treasuryBal.toString()} base units.`,
+      `Treasury (${treasuryKp.publicKey()}) needs at least $3.00 Testnet USDC from https://faucet.circle.com/ (Stellar Testnet). Current balance: ${treasuryBal.toString()} base units.`,
     );
   }
 
@@ -247,13 +247,13 @@ async function main() {
   const addRuleHash = await sendAndConfirm(server, addRuleTx);
   console.log("[2/8] Added agent rule ($1.00 / 24h):", addRuleHash);
 
-  // 3. Fund smart account with $1.00 Testnet USDC from Treasury
+  // 3. Fund smart account with $3.00 Testnet USDC from Treasury (so balance > $2.00 test while daily cap is $1.00)
   const fundBuilt = await buildDirectTokenTransfer(
     { rpc: server, networkPassphrase, timeoutInSeconds: 30 },
     STELLAR_CONFIG.usdcContractId,
     treasuryKp.publicKey(),
     smartAccount,
-    10_000_000n,
+    30_000_000n,
   );
   const fundTx = new TransactionBuilder(await server.getAccount(treasuryKp.publicKey()), {
     fee: BASE_FEE,
@@ -271,7 +271,7 @@ async function main() {
   const fundAssembled = rpc.assembleTransaction(fundTx, fundSim).build();
   fundAssembled.sign(treasuryKp);
   const fundHash = await sendAndConfirm(server, fundAssembled);
-  console.log("[3/8] Funded smart account ($1.00 USDC):", fundHash);
+  console.log("[3/8] Funded smart account ($3.00 USDC):", fundHash);
 
   // 4. Agent pays $0.05 under limit via x402 facilitator
   const reqUnder: PaymentRequirements = {
@@ -360,9 +360,31 @@ async function main() {
     .setTimeout(30)
     .build();
   const approveSim2 = await server.simulateTransaction(approveTx);
-  const approveErrCode = rpc.Api.isSimulationError(approveSim2)
+  let approveErrCode = rpc.Api.isSimulationError(approveSim2)
     ? extractContractErrorCode(approveSim2.error)
     : null;
+  if (approveErrCode === null && rpc.Api.isSimulationError(approveSim2) && Array.isArray(approveSim2.events)) {
+    for (const ev of approveSim2.events) {
+      try {
+        const data = ev.event.body.v0.data;
+        if (data.type === "scvError" && data.error.type === "sceContract") {
+          approveErrCode = data.error.contractCode;
+          break;
+        }
+        if (data.type === "scvVec" && Array.isArray(data.vec)) {
+          for (const item of data.vec) {
+            if (item.type === "scvError" && item.error.type === "sceContract") {
+              approveErrCode = item.error.contractCode;
+              break;
+            }
+          }
+        }
+      } catch {
+        // ignore
+      }
+      if (approveErrCode !== null) break;
+    }
+  }
   if (approveErrCode !== 3223) {
     throw new Error(`Expected error 3223 for USDC approve, got: ${rpc.Api.isSimulationError(approveSim2) ? approveSim2.error : "SUCCESS"}`);
   }
@@ -460,7 +482,7 @@ Generated: ${new Date().toISOString()}
 |---|---|---|
 | Deploy v0.8.0 smart account | Passed | [${deployHash}](${explorerTxUrl(deployHash)}) |
 | Add \`pocketcap-agent\` \`CallContract(USDC)\` rule ($1.00 / 24h) | Passed | [${addRuleHash}](${explorerTxUrl(addRuleHash)}) |
-| Fund smart account ($1.00 Testnet USDC) | Passed | [${fundHash}](${explorerTxUrl(fundHash)}) |
+| Fund smart account ($3.00 Testnet USDC) | Passed | [${fundHash}](${explorerTxUrl(fundHash)}) |
 | Agent pays $0.05 under limit via x402 facilitator | Passed | [${settleUnder.transaction}](${explorerTxUrl(settleUnder.transaction)}) |
 | Over-limit payment ($2.00) blocked by smart account | Passed | Rejected at simulation with \`Error(Contract, #3221)\` |
 | USDC \`approve\` blocked by spending-limit policy | Passed | Rejected at simulation with \`Error(Contract, #3223)\` |

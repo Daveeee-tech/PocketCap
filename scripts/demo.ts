@@ -105,6 +105,39 @@ async function ensureUsdcTrustline(secretKey: string, label: string): Promise<{ 
   return { hasUsdc: false, balance: "0.00" };
 }
 
+async function topUpTreasuryUsdcViaTestnetDex(secretKey: string, targetUsdc = "50.0000000"): Promise<string | null> {
+  const keypair = Keypair.fromSecret(secretKey);
+  const horizon = new Horizon.Server(HORIZON_URL);
+  const account = await horizon.loadAccount(keypair.publicKey());
+  const usdc = new Asset("USDC", USDC_ISSUER);
+
+  try {
+    const tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: NETWORK_PASSPHRASE,
+    })
+      .addOperation(
+        Operation.pathPaymentStrictReceive({
+          sendAsset: Asset.native(),
+          sendMax: "500",
+          destination: keypair.publicKey(),
+          destAsset: usdc,
+          destAmount: targetUsdc,
+          path: [],
+        }),
+      )
+      .setTimeout(30)
+      .build();
+    tx.sign(keypair);
+    const res = await horizon.submitTransaction(tx);
+    console.log(`  [funded] Swapped Testnet XLM -> ${targetUsdc} Circle Testnet USDC on SDEX (tx ${res.hash})`);
+    return res.hash;
+  } catch (err) {
+    console.log(`  [info] Could not auto-swap Testnet USDC on SDEX (${err instanceof Error ? err.message : "unknown"}). Use https://faucet.circle.com/ instead.`);
+    return null;
+  }
+}
+
 async function main() {
   console.log("\nPocketCap Testnet Setup\n");
 
@@ -162,11 +195,18 @@ async function main() {
   }
 
   console.log("\nChecking USDC trustlines...");
-  const treasuryStatus = await ensureUsdcTrustline(
+  let treasuryStatus = await ensureUsdcTrustline(
     env.get("TREASURY_SECRET_KEY")!,
     "Treasury",
   );
   await ensureUsdcTrustline(env.get("MERCHANT_SECRET_KEY")!, "Merchant");
+
+  if (!treasuryStatus.hasUsdc) {
+    const swapped = await topUpTreasuryUsdcViaTestnetDex(env.get("TREASURY_SECRET_KEY")!);
+    if (swapped) {
+      treasuryStatus = await ensureUsdcTrustline(env.get("TREASURY_SECRET_KEY")!, "Treasury");
+    }
+  }
 
   const treasuryPub = keypairs.get("TREASURY_SECRET_KEY")!.publicKey();
   console.log("\n--- Next step ---");
