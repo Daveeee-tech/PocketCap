@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BALANCE_MOVING_TOPIC_SET, INVALID_REASON } from "./constants.js";
-import { sameTransferRecipient } from "./muxed.js";
+import { BALANCE_MOVING_TOPIC_SET, INVALID_REASON } from "./constants";
+import { sameTransferRecipient } from "./muxed";
 
 export type EventClassification = "transfer" | "allowed_policy" | "rejected" | "ignored";
 

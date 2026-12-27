@@ -5,7 +5,7 @@
 
 import { Address, scValToNative, xdr } from "@stellar/stellar-sdk";
 
-import type { SimulationEventView } from "./classify.js";
+import type { SimulationEventView } from "./classify";
 
 /**
  * Converts one Soroban diagnostic event into the view the classifier uses.

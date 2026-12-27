@@ -5,7 +5,7 @@
 
 import { validateStellarAssetAddress } from "@x402/stellar";
 
-import { BALANCE_MOVING_TOPIC_SET } from "./constants.js";
+import { BALANCE_MOVING_TOPIC_SET } from "./constants";
 
 export function normalizePolicyContracts(contracts: readonly string[]): string[] {
   const seen = new Set<string>();

@@ -12,12 +12,12 @@ import {
   classifySimulationEvents,
   rejectionMessage,
   type SimulationEventView,
-} from "./classify.js";
-import { INVALID_REASON } from "./constants.js";
-import type { FeeProfileName, ResolvedFeeProfile } from "./fees.js";
-import { resolveFeeProfile } from "./fees.js";
-import { parseDiagnosticEvent } from "./parse-event.js";
-import { normalizePolicyContracts, normalizePolicyEventTopics } from "./policy-config.js";
+} from "./classify";
+import { INVALID_REASON } from "./constants";
+import type { FeeProfileName, ResolvedFeeProfile } from "./fees";
+import { resolveFeeProfile } from "./fees";
+import { parseDiagnosticEvent } from "./parse-event";
+import { normalizePolicyContracts, normalizePolicyEventTopics } from "./policy-config";
 
 export interface PolicyAwareSchemeOptions {
   rpcConfig?: RpcConfig;

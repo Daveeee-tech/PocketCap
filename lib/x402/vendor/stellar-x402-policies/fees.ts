@@ -8,7 +8,7 @@ import {
   DEFAULT_COLD_FEE_CAP_STROOPS,
   DEFAULT_WARM_FEE_CAP_STROOPS,
   WARM_FEE_MEASURED_STROOPS,
-} from "./constants.js";
+} from "./constants";
 
 export type FeeProfileName = "warm" | "cold";
 

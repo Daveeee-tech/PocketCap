@@ -1,0 +1,347 @@
+"use client";
+
+import { Keypair } from "@stellar/stellar-sdk";
+import {
+  IndexedDBStorage,
+  SmartAccountKit,
+  createCallContractContext,
+  createEd25519Signer,
+  createSpendingLimitParams,
+} from "smart-account-kit";
+import { APP_CONFIG, STELLAR_CONFIG } from "@/lib/config";
+import { decodeSmartAccountError } from "@/lib/stellar/errors";
+
+let kitInstance: SmartAccountKit | null = null;
+
+export function isWebAuthnSupported(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.PublicKeyCredential !== "undefined" &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.credentials !== "undefined"
+  );
+}
+
+export function getSmartAccountKit(): SmartAccountKit {
+  if (kitInstance) return kitInstance;
+  const relayerUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/api/relay`
+      : "/api/relay";
+
+  kitInstance = new SmartAccountKit({
+    rpcUrl: STELLAR_CONFIG.rpcUrl,
+    networkPassphrase: STELLAR_CONFIG.networkPassphrase,
+    accountWasmHash: STELLAR_CONFIG.accountWasmHash,
+    webauthnVerifierAddress: STELLAR_CONFIG.webauthnVerifierAddress,
+    ed25519VerifierAddress: STELLAR_CONFIG.ed25519VerifierAddress,
+    relayerUrl,
+    rpName: APP_CONFIG.name,
+    storage: new IndexedDBStorage(),
+  });
+  return kitInstance;
+}
+
+function bufferToBase64Url(buf: ArrayBuffer | Uint8Array): string {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]!);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function base64UrlToUint8Array(str: string): Uint8Array {
+  const padded = str.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (str.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+export function formatPasskeyError(error: unknown): string {
+  const msg = error instanceof Error ? error.message : String(error ?? "");
+  if (/NotAllowedError|abort|cancel|denied/i.test(msg)) {
+    return "Passkey prompt was cancelled. Try again whenever you are ready.";
+  }
+  if (/NotSupportedError|not supported|WebAuthn/i.test(msg)) {
+    return "This browser or device does not support passkeys. Try Chrome, Safari, or Edge on a device with biometrics or a security key.";
+  }
+  return msg || "Could not complete passkey action.";
+}
+
+/**
+ * Verifies the signed-in owner against the server by signing a one-time challenge
+ * with the wallet's passkey, which the server checks against the wallet's on-chain
+ * Default rule before issuing an httpOnly session cookie.
+ */
+export async function establishVerifiedSession(
+  walletAddress: string,
+  credentialId?: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const chRes = await fetch("/api/auth/challenge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ walletAddress }),
+    });
+    const chData = (await chRes.json()) as {
+      challenge?: string;
+      challengeToken?: string;
+      error?: string;
+    };
+    if (!chRes.ok || !chData.challenge || !chData.challengeToken) {
+      return { ok: false, error: chData.error ?? "Could not start passkey verification." };
+    }
+
+    const challengeBytes = base64UrlToUint8Array(chData.challenge);
+    const allowCredentials: PublicKeyCredentialDescriptor[] | undefined = credentialId
+      ? [
+          {
+            type: "public-key",
+            id: base64UrlToUint8Array(credentialId).buffer as ArrayBuffer,
+          },
+        ]
+      : undefined;
+
+    const assertion = (await navigator.credentials.get({
+      publicKey: {
+        challenge: challengeBytes.buffer as ArrayBuffer,
+        userVerification: "required",
+        timeout: 60_000,
+        ...(allowCredentials ? { allowCredentials } : {}),
+      },
+    })) as PublicKeyCredential | null;
+
+    if (!assertion || !(assertion.response instanceof AuthenticatorAssertionResponse)) {
+      return { ok: false, error: "Passkey verification was cancelled." };
+    }
+
+    const verifyRes = await fetch("/api/auth/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        challengeToken: chData.challengeToken,
+        credentialId: bufferToBase64Url(assertion.rawId),
+        authenticatorData: bufferToBase64Url(assertion.response.authenticatorData),
+        clientDataJSON: bufferToBase64Url(assertion.response.clientDataJSON),
+        signature: bufferToBase64Url(assertion.response.signature),
+      }),
+    });
+    const verifyData = (await verifyRes.json()) as {
+      authenticated?: boolean;
+      error?: string;
+    };
+    if (!verifyRes.ok || !verifyData.authenticated) {
+      return {
+        ok: false,
+        error: verifyData.error ?? "Server could not verify your passkey.",
+      };
+    }
+
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: formatPasskeyError(error) };
+  }
+}
+
+export async function createPasskeyWallet(): Promise<{
+  contractId: string;
+  credentialId: string;
+  sessionVerified: boolean;
+  sessionWarning?: string;
+}> {
+  if (!isWebAuthnSupported()) {
+    throw new Error(
+      "Passkeys are not supported in this browser. Open PocketCap in a modern browser with passkey support.",
+    );
+  }
+  const kit = getSmartAccountKit();
+  const label = `owner-${new Date().toISOString().slice(0, 10)}`;
+  const created = await kit.createWallet(APP_CONFIG.name, label, {
+    autoSubmit: true,
+  });
+
+  // Immediately verify session cookie so relay + agent routes are authorized
+  const session = await establishVerifiedSession(
+    created.contractId,
+    created.credentialId,
+  );
+  return {
+    contractId: created.contractId,
+    credentialId: created.credentialId,
+    sessionVerified: session.ok,
+    sessionWarning: session.ok ? undefined : session.error,
+  };
+}
+
+export async function connectPasskeyWallet(prompt: boolean): Promise<{
+  contractId: string;
+  credentialId?: string;
+} | null> {
+  if (!isWebAuthnSupported()) {
+    if (prompt) {
+      throw new Error("Passkeys are not supported in this browser.");
+    }
+    return null;
+  }
+  const kit = getSmartAccountKit();
+  const result = await kit.connectWallet(prompt ? { prompt: true } : undefined);
+  if (!result || !result.contractId) return null;
+  return {
+    contractId: result.contractId,
+    credentialId: result.credentialId,
+  };
+}
+
+export async function disconnectWallet(): Promise<void> {
+  const kit = getSmartAccountKit();
+  await kit.disconnect();
+  await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+}
+
+/**
+ * Owner USDC send using the owner's Default rule (contextRuleId = 0).
+ * Always selects `contextRuleIds: [0]` explicitly so owner sends never break
+ * after adding an agent rule.
+ */
+export async function sendUsdcAsOwner(
+  recipient: string,
+  amountWholeUsdc: number,
+): Promise<{ ok: true; hash: string } | { ok: false; error: string }> {
+  try {
+    const kit = getSmartAccountKit();
+    const res = await kit.transfer(
+      STELLAR_CONFIG.usdcContractId,
+      recipient.trim(),
+      amountWholeUsdc,
+      {
+        resolveContextRuleIds: () => [0],
+      },
+    );
+    if (res.success && res.hash) {
+      return { ok: true, hash: res.hash };
+    }
+    const errMsg = !res.success ? res.error.message : "Transfer did not return a hash.";
+    const decoded = decodeSmartAccountError(errMsg);
+    return { ok: false, error: `${decoded.title}: ${decoded.explanation}` };
+  } catch (error) {
+    return { ok: false, error: formatPasskeyError(error) };
+  }
+}
+
+/**
+ * Adds or updates the `pocketcap-agent` CallContract(USDC) rule with the
+ * `spending_limit` policy.
+ *
+ * SAFETY:
+ * - Agent key goes ONLY on CallContract(USDC), NEVER on Default rule.
+ * - Rule name is strictly `pocketcap-agent` (15 bytes <= 20-byte limit).
+ */
+export async function saveAgentSpendingLimit(input: {
+  walletAddress: string;
+  limitBaseUnits: bigint;
+  existingRuleId: number | null;
+  useSevenDayExpiry: boolean;
+  currentLedger: number;
+}): Promise<{ ok: true; hash: string } | { ok: false; error: string }> {
+  try {
+    const kit = getSmartAccountKit();
+
+    if (input.existingRuleId !== null) {
+      const { result: rule } = await kit.rules.get(input.existingRuleId);
+      const client = kit.policyClients.spendingLimit(
+        STELLAR_CONFIG.spendingLimitPolicyAddress,
+      );
+      const tx = await client.setSpendingLimit(input.limitBaseUnits, rule);
+      const res = await kit.signAndSubmitAdmin(tx, {
+        resolveContextRuleIds: () => [0],
+      });
+      if (res.success && res.hash) {
+        return { ok: true, hash: res.hash };
+      }
+      return {
+        ok: false,
+        error: !res.success ? res.error.message : "Could not update daily limit.",
+      };
+    }
+
+    // Fetch ONLY the derived public key from the server
+    const keyRes = await fetch(
+      `/api/agent/agent-key?address=${encodeURIComponent(input.walletAddress)}`,
+    );
+    const keyData = (await keyRes.json()) as {
+      agentPublicKey?: string;
+      error?: string;
+    };
+    if (!keyRes.ok || !keyData.agentPublicKey) {
+      return {
+        ok: false,
+        error: keyData.error ?? "Could not load agent public key.",
+      };
+    }
+
+    const agentSigner = createEd25519Signer(
+      STELLAR_CONFIG.ed25519VerifierAddress,
+      Keypair.fromPublicKey(keyData.agentPublicKey).rawPublicKey(),
+    );
+    const contextType = createCallContractContext(STELLAR_CONFIG.usdcContractId);
+    const policyParams = createSpendingLimitParams(
+      input.limitBaseUnits,
+      APP_CONFIG.rollingWindowLedgers,
+    );
+    const policies = new Map<string, unknown>([
+      [STELLAR_CONFIG.spendingLimitPolicyAddress, policyParams],
+    ]);
+    const validUntil = input.useSevenDayExpiry
+      ? input.currentLedger + APP_CONFIG.defaultExpiryLedgers
+      : undefined;
+
+    const tx = await kit.rules.add(
+      contextType,
+      APP_CONFIG.agentRuleName,
+      [agentSigner],
+      policies,
+      validUntil,
+    );
+    const res = await kit.signAndSubmitAdmin(tx, {
+      resolveContextRuleIds: () => [0],
+    });
+    if (res.success && res.hash) {
+      return { ok: true, hash: res.hash };
+    }
+    return {
+      ok: false,
+      error: !res.success ? res.error.message : "Could not create agent rule.",
+    };
+  } catch (error) {
+    return { ok: false, error: formatPasskeyError(error) };
+  }
+}
+
+/**
+ * SAFETY RULE: "Remove the limit" ALWAYS revokes the entire agent rule.
+ * Never detach the spending-limit policy while leaving the agent key active.
+ */
+export async function revokeAgentAccess(
+  ruleId: number,
+): Promise<{ ok: true; hash: string } | { ok: false; error: string }> {
+  try {
+    const kit = getSmartAccountKit();
+    const tx = await kit.rules.remove(ruleId);
+    const res = await kit.signAndSubmitAdmin(tx, {
+      resolveContextRuleIds: () => [0],
+    });
+    if (res.success && res.hash) {
+      return { ok: true, hash: res.hash };
+    }
+    return {
+      ok: false,
+      error: !res.success ? res.error.message : "Could not revoke agent key.",
+    };
+  } catch (error) {
+    return { ok: false, error: formatPasskeyError(error) };
+  }
+}
