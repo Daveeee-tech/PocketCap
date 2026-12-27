@@ -215,55 +215,56 @@ h3,
   flex-shrink: 0;
 }
 
-/* Home 3-card triad & scroll-timeline animations */
-.triad-aura {
-  position: absolute;
-  left: 50%;
-  top: 46%;
-  width: 520px;
-  height: 420px;
-  transform: translate(-50%, -50%);
-  border-radius: 9999px;
-  background: radial-gradient(circle, rgba(36, 54, 127, 0.16) 0%, rgba(36, 54, 127, 0.06) 42%, transparent 72%);
-  filter: blur(36px);
-  pointer-events: none;
-  z-index: 0;
-}
+/* Home 3-card triad (exact wallet-screen-mock.html proportions & hover lift) */
 .triad-stage {
   position: relative;
-  height: 560px;
+  height: 540px;
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding-top: 10px;
+  padding-top: 12px;
+  clip-path: inset(-12% -20% 0 -20%);
 }
 .triad-card {
   position: absolute;
-  top: 12px;
-  width: 286px;
-  height: 530px;
-  border-radius: 28px;
+  top: 16px;
+  width: 274px;
+  min-height: 492px;
+  border-radius: 24px;
   background: #ffffff;
-  border: 1px solid rgba(36, 54, 127, 0.12);
-  padding: 20px 18px 22px;
+  border: 1px solid rgba(36, 54, 127, 0.14);
+  padding: 18px 16px 20px;
   transform-origin: 50% 100%;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  will-change: transform, opacity;
-  transition: box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  gap: 12px;
+  transition: transform 240ms ease, box-shadow 240ms ease;
 }
 .triad-card-center {
   z-index: 10;
-  box-shadow:
-    0 28px 56px rgba(18, 23, 56, 0.2),
-    0 6px 16px rgba(18, 23, 56, 0.08);
+  transform: translateX(0) translateY(0) scale(1) rotate(0deg);
+  box-shadow: 0 24px 48px rgba(18, 23, 56, 0.2), 0 4px 12px rgba(18, 23, 56, 0.08);
 }
-.triad-card-left,
+.triad-card-left {
+  z-index: 5;
+  transform: translateX(-56%) translateY(4%) scale(0.9) rotate(-6deg);
+  box-shadow: 0 16px 40px rgba(18, 23, 56, 0.13);
+}
 .triad-card-right {
   z-index: 5;
-  box-shadow: 0 18px 42px rgba(18, 23, 56, 0.13);
+  transform: translateX(56%) translateY(4%) scale(0.9) rotate(6deg);
+  box-shadow: 0 16px 40px rgba(18, 23, 56, 0.13);
+}
+.triad-card-left:hover {
+  z-index: 12;
+  transform: translateX(-58%) translateY(1%) scale(0.93) rotate(-4deg);
+  box-shadow: 0 22px 46px rgba(18, 23, 56, 0.19);
+}
+.triad-card-right:hover {
+  z-index: 12;
+  transform: translateX(58%) translateY(1%) scale(0.93) rotate(4deg);
+  box-shadow: 0 22px 46px rgba(18, 23, 56, 0.19);
 }
 .timeline-scene {
   position: absolute;
@@ -271,15 +272,15 @@ h3,
   padding: 20px 18px 22px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   opacity: 0;
-  transform: translateY(10px) scale(0.985);
+  transform: translateY(10px);
   pointer-events: none;
-  transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1), transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 420ms ease-out, transform 420ms ease-out;
 }
 .timeline-scene.is-active {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: translateY(0);
   pointer-events: auto;
 }
 
