@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
 
 interface HomeLandingProps {
@@ -10,6 +11,21 @@ interface HomeLandingProps {
   onCreateWallet: () => void;
   onSignIn: () => void;
 }
+
+const SAFETY_FAQS = [
+  {
+    q: "Can the AI agent ever take over my wallet or change its own limit?",
+    a: "No. Your passkey owns the Default rule, while the agent's Ed25519 key is restricted strictly to the USDC token contract with a spending-limit policy. It cannot call admin functions, send other assets, or approve spenders (blocked on-chain with error 3223).",
+  },
+  {
+    q: "What happens when I click Revoke?",
+    a: "Revoking removes the entire agent rule on-chain in one passkey signature — the spending-limit policy is never detached while leaving the agent key active. Any future agent payment fails immediately.",
+  },
+  {
+    q: "How does the 24-hour daily limit reset?",
+    a: "It uses a rolling 24-hour window (~17,280 Stellar ledgers), not a midnight reset. PocketCap reads your on-chain policy history and counts only transfers inside the active rolling window.",
+  },
+] as const;
 
 const CHAPTERS = [
   {
@@ -40,11 +56,11 @@ export function HomeLanding({
   onSignIn,
 }: HomeLandingProps) {
   const [scene, setScene] = useState<1 | 2 | 3>(1);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => {
     const chapters = document.querySelectorAll<HTMLElement>("[data-home-chapter]");
-    if (!chapters.length) return;
-    const observer = new IntersectionObserver(
+    const chapterObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
@@ -57,8 +73,25 @@ export function HomeLanding({
       },
       { rootMargin: "-32% 0px -42% 0px", threshold: 0.1 },
     );
-    chapters.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    chapters.forEach((el) => chapterObserver.observe(el));
+
+    const reveals = document.querySelectorAll<HTMLElement>("[data-reveal]");
+    const revealObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+          }
+        }
+      },
+      { threshold: 0.15 },
+    );
+    reveals.forEach((el) => revealObserver.observe(el));
+
+    return () => {
+      chapterObserver.disconnect();
+      revealObserver.disconnect();
+    };
   }, []);
 
   return (
@@ -90,7 +123,7 @@ export function HomeLanding({
 
       {/* 1. OPENING HERO: Exact wallet-screen-mock.html 3 fanned mockups */}
       <section className="mb-14 grid min-h-[550px] grid-cols-1 items-center gap-9 lg:grid-cols-[1fr_1.3fr]">
-        <div>
+        <div className="relative z-20">
           <h1 className="font-display mb-4 text-[38px] leading-[1.06] font-bold tracking-[-0.025em] text-[#121738] lg:text-[52px]">
             {APP_CONFIG.tagline}
           </h1>
@@ -529,7 +562,7 @@ export function HomeLanding({
           </p>
         </div>
 
-        <div className="mb-9 grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="mb-10 grid grid-cols-1 gap-4 md:grid-cols-3">
           {[
             {
               title: "AI agent builders",
@@ -543,11 +576,16 @@ export function HomeLanding({
               title: "Everyday owners",
               desc: "Let routine micro-purchases run automatically while bigger requests pause for a clear passkey approval.",
             },
-          ].map((card) => (
+          ].map((card, i) => (
             <div
               key={card.title}
-              className="rounded-2xl border p-5"
-              style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+              data-reveal
+              className="reveal-up hover-lift rounded-2xl border p-5"
+              style={{
+                borderColor: "var(--border)",
+                background: "var(--surface)",
+                transitionDelay: `${i * 80}ms`,
+              }}
             >
               <h3 className="font-display mb-1.5 text-[17px] font-semibold text-[#121738]">
                 {card.title}
@@ -559,7 +597,57 @@ export function HomeLanding({
           ))}
         </div>
 
-        <div className="blue-glass-panel flex flex-wrap items-center justify-between gap-5 rounded-[20px] p-7">
+        {/* Interactive Safety Guarantees FAQ */}
+        <div data-reveal className="reveal-up mb-10">
+          <h3 className="font-display mb-3 text-[20px] font-semibold text-[#121738]">
+            How your funds stay safe
+          </h3>
+          <div className="space-y-2.5">
+            {SAFETY_FAQS.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div
+                  key={item.q}
+                  className="overflow-hidden rounded-2xl border transition-colors"
+                  style={{
+                    borderColor: isOpen ? "#24367f" : "var(--border)",
+                    background: "var(--surface)",
+                  }}
+                >
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    className="flex min-h-[52px] w-full items-center justify-between gap-4 px-5 py-3.5 text-left text-[15px] font-semibold text-[#121738]"
+                  >
+                    <span>{item.q}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-[#565d7d] transition-transform duration-200 ${
+                        isOpen ? "rotate-180 text-[#24367f]" : ""
+                      }`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div
+                      className="border-t px-5 py-3.5 text-[14px] leading-relaxed"
+                      style={{
+                        borderColor: "var(--border)",
+                        color: "var(--text-muted)",
+                      }}
+                    >
+                      {item.a}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div
+          data-reveal
+          className="reveal-up blue-glass-panel flex flex-wrap items-center justify-between gap-5 rounded-[20px] p-7"
+        >
           <div>
             <h3 className="font-display mb-1 text-[24px] font-bold text-white">
               Try {APP_CONFIG.name} on {APP_CONFIG.networkLabel}
