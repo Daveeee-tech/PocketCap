@@ -66,8 +66,8 @@ export function formatPasskeyError(error: unknown): string {
   if (/NotAllowedError|abort|cancel|denied/i.test(msg)) {
     return "Passkey prompt was cancelled. Try again whenever you are ready.";
   }
-  if (/NotSupportedError|not supported|WebAuthn/i.test(msg)) {
-    return "This browser or device does not support passkeys. Try Chrome, Safari, or Edge on a device with biometrics or a security key.";
+  if (/NotSupportedError|not supported/i.test(msg)) {
+    return "This browser or preview tab does not support passkeys. Open http://localhost:3000 directly in Google Chrome or Microsoft Edge (with Windows Hello or a security key).";
   }
   return msg || "Could not complete passkey action.";
 }
