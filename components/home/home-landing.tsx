@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
 import { PixelDissolve } from "@/components/ui/pixel-dissolve";
 import { ProductDemoShowcase } from "@/components/home/product-demo-showcase";
+import { FaqSection } from "@/components/home/faq-section";
 
 interface HomeLandingProps {
   busy: boolean;
@@ -13,21 +13,6 @@ interface HomeLandingProps {
   onCreateWallet: () => void;
   onSignIn: () => void;
 }
-
-const SAFETY_FAQS = [
-  {
-    q: "Can the AI agent ever take over my wallet or change its own limit?",
-    a: "No. Your passkey owns the Default rule, while the agent's Ed25519 key is restricted strictly to the USDC token contract with a spending-limit policy. It cannot call admin functions, send other assets, or approve spenders (blocked on-chain with error 3223).",
-  },
-  {
-    q: "What happens when I click Revoke?",
-    a: "Revoking removes the entire agent rule on-chain in one passkey signature — the spending-limit policy is never detached while leaving the agent key active. Any future agent payment fails immediately.",
-  },
-  {
-    q: "How does the 24-hour daily limit reset?",
-    a: "It uses a rolling 24-hour window (~17,280 Stellar ledgers), not a midnight reset. PocketCap reads your on-chain policy history and counts only transfers inside the active rolling window.",
-  },
-] as const;
 
 const CHAPTERS = [
   {
@@ -58,7 +43,6 @@ export function HomeLanding({
   onSignIn,
 }: HomeLandingProps) {
   const [scene, setScene] = useState<1 | 2 | 3>(1);
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => {
     const chapters = document.querySelectorAll<HTMLElement>("[data-home-chapter]");
@@ -491,52 +475,8 @@ export function HomeLanding({
           ))}
         </div>
 
-        {/* Interactive Safety Guarantees FAQ */}
-        <div data-reveal className="reveal-up mb-10">
-          <h3 className="font-display mb-3 text-[20px] font-semibold text-[#121738]">
-            How your funds stay safe
-          </h3>
-          <div className="space-y-2.5">
-            {SAFETY_FAQS.map((item, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div
-                  key={item.q}
-                  className="overflow-hidden rounded-2xl border transition-colors"
-                  style={{
-                    borderColor: isOpen ? "#24367f" : "var(--border)",
-                    background: "var(--surface)",
-                  }}
-                >
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="flex min-h-[52px] w-full items-center justify-between gap-4 px-5 py-3.5 text-left text-[15px] font-semibold text-[#121738]"
-                  >
-                    <span>{item.q}</span>
-                    <ChevronDown
-                      className={`h-4 w-4 shrink-0 text-[#565d7d] transition-transform duration-200 ${
-                        isOpen ? "rotate-180 text-[#24367f]" : ""
-                      }`}
-                    />
-                  </button>
-                  {isOpen && (
-                    <div
-                      className="border-t px-5 py-3.5 text-[14px] leading-relaxed"
-                      style={{
-                        borderColor: "var(--border)",
-                        color: "var(--text-muted)",
-                      }}
-                    >
-                      {item.a}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        {/* Frequently Asked Questions (two-column sticky accordion) */}
+        <FaqSection />
 
         <PixelDissolve cols={16} rows={6} tone="denim" className="rounded-[20px]">
         <div
