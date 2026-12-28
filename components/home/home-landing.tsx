@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
 import { PixelDissolve } from "@/components/ui/pixel-dissolve";
+import { ProductDemoShowcase } from "@/components/home/product-demo-showcase";
 
 interface HomeLandingProps {
   busy: boolean;
@@ -344,6 +345,9 @@ export function HomeLanding({
         </div>
         </PixelDissolve>
       </section>
+
+      {/* Auto-playing Interactive Product Demo Showcase */}
+      <ProductDemoShowcase />
 
       {/* 2. SCROLL-DRIVEN INTERACTIVE SHOWCASE (below the 3 hero mockups, Denim Blue Glass dashboard) */}
       <section
