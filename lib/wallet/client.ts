@@ -90,6 +90,7 @@ export async function establishVerifiedSession(
     const chData = (await chRes.json()) as {
       challenge?: string;
       challengeToken?: string;
+      allowCredentialIds?: string[];
       error?: string;
     };
     if (!chRes.ok || !chData.challenge || !chData.challengeToken) {
@@ -97,14 +98,19 @@ export async function establishVerifiedSession(
     }
 
     const challengeBytes = base64UrlToUint8Array(chData.challenge);
-    const allowCredentials: PublicKeyCredentialDescriptor[] | undefined = credentialId
-      ? [
-          {
+    const credIds =
+      chData.allowCredentialIds && chData.allowCredentialIds.length > 0
+        ? chData.allowCredentialIds
+        : credentialId
+          ? [credentialId]
+          : [];
+    const allowCredentials: PublicKeyCredentialDescriptor[] | undefined =
+      credIds.length > 0
+        ? credIds.map((id) => ({
             type: "public-key",
-            id: base64UrlToUint8Array(credentialId).buffer as ArrayBuffer,
-          },
-        ]
-      : undefined;
+            id: base64UrlToUint8Array(id).buffer as ArrayBuffer,
+          }))
+        : undefined;
 
     const assertion = (await navigator.credentials.get({
       publicKey: {

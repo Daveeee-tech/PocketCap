@@ -86,19 +86,24 @@ export async function POST(request: Request) {
 
     // Verify passkey against the public key actually registered on the wallet's Default rule on-chain
     const server = createRpcServer();
-    const passkeys = await getDefaultRulePasskeySigners(
+    let passkeys = await getDefaultRulePasskeySigners(
       challenge.walletAddress,
       server,
     );
+    // Brief retry in case the wallet was just deployed in the previous ledger
+    if (passkeys.length === 0) {
+      await new Promise((r) => setTimeout(r, 1500));
+      passkeys = await getDefaultRulePasskeySigners(
+        challenge.walletAddress,
+        server,
+      );
+    }
 
-    const credIdBuf = Buffer.from(body.credentialId, "base64url");
-    const matched = passkeys.find((pk) => pk.credentialId.equals(credIdBuf));
-
-    if (!matched) {
+    if (passkeys.length === 0) {
       return NextResponse.json(
         {
           error:
-            "This passkey is not an authorized owner signer on the wallet's Default rule.",
+            "Could not find a passkey owner on this wallet's Default rule yet. Wait a few seconds and try again.",
         },
         { status: 403 },
       );
@@ -109,13 +114,30 @@ export async function POST(request: Request) {
     const clientDataHash = crypto.createHash("sha256").update(clientDataBuf).digest();
     const signedPayload = Buffer.concat([authDataBuf, clientDataHash]);
 
-    const keyObj = p256PublicKeyFromRaw(matched.publicKey);
-    const verified = crypto.verify("sha256", signedPayload, keyObj, signatureBuf);
+    const credIdBuf = Buffer.from(body.credentialId, "base64url");
+    const exactMatch = passkeys.find(
+      (pk) =>
+        pk.credentialId.equals(credIdBuf) ||
+        pk.credentialIdBase64Url === body.credentialId,
+    );
+
+    const candidates = exactMatch ? [exactMatch] : passkeys;
+    const verified = candidates.some((pk) => {
+      try {
+        const keyObj = p256PublicKeyFromRaw(pk.publicKey);
+        return crypto.verify("sha256", signedPayload, keyObj, signatureBuf);
+      } catch {
+        return false;
+      }
+    });
 
     if (!verified) {
       return NextResponse.json(
-        { error: "Passkey signature verification failed." },
-        { status: 401 },
+        {
+          error:
+            "That passkey does not match the owner passkey on this wallet. Choose the passkey you created this wallet with.",
+        },
+        { status: 403 },
       );
     }
 

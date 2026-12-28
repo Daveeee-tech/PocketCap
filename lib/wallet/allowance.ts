@@ -232,7 +232,7 @@ export async function readAgentAllowanceOnChain(
 export async function getDefaultRulePasskeySigners(
   walletAddress: string,
   server = createRpcServer(),
-): Promise<Array<{ publicKey: Buffer; credentialId: Buffer }>> {
+): Promise<Array<{ publicKey: Buffer; credentialId: Buffer; credentialIdBase64Url: string }>> {
   const defaultRule = (await simulateRead(
     server,
     walletAddress,
@@ -244,20 +244,50 @@ export async function getDefaultRulePasskeySigners(
     return [];
   }
 
-  const result: Array<{ publicKey: Buffer; credentialId: Buffer }> = [];
+  const result: Array<{ publicKey: Buffer; credentialId: Buffer; credentialIdBase64Url: string }> = [];
   for (const signer of defaultRule.signers) {
-    // smart-account-kit External signer tuple: ["External", verifierAddress, keyDataBytes]
-    if (
-      Array.isArray(signer) &&
-      signer[0] === "External" &&
-      signer[1] === STELLAR_CONFIG.webauthnVerifierAddress &&
-      signer[2] instanceof Uint8Array &&
-      signer[2].length > 65
+    let verifier: string | null = null;
+    let rawKeyData: Uint8Array | null = null;
+
+    if (Array.isArray(signer) && signer[0] === "External") {
+      verifier = typeof signer[1] === "string" ? signer[1] : null;
+      if (ArrayBuffer.isView(signer[2])) {
+        rawKeyData = new Uint8Array(
+          signer[2].buffer,
+          signer[2].byteOffset,
+          signer[2].byteLength,
+        );
+      }
+    } else if (
+      signer &&
+      typeof signer === "object" &&
+      "tag" in signer &&
+      (signer as { tag?: string }).tag === "External" &&
+      "values" in signer &&
+      Array.isArray((signer as { values?: unknown[] }).values)
     ) {
-      const buf = Buffer.from(signer[2]);
+      const vals = (signer as { values: unknown[] }).values;
+      verifier = typeof vals[0] === "string" ? vals[0] : null;
+      if (ArrayBuffer.isView(vals[1])) {
+        rawKeyData = new Uint8Array(
+          vals[1].buffer,
+          vals[1].byteOffset,
+          vals[1].byteLength,
+        );
+      }
+    }
+
+    if (
+      verifier === STELLAR_CONFIG.webauthnVerifierAddress &&
+      rawKeyData &&
+      rawKeyData.length > 65
+    ) {
+      const buf = Buffer.from(rawKeyData);
+      const credBuf = buf.subarray(65);
       result.push({
         publicKey: buf.subarray(0, 65),
-        credentialId: buf.subarray(65),
+        credentialId: credBuf,
+        credentialIdBase64Url: credBuf.toString("base64url"),
       });
     }
   }
