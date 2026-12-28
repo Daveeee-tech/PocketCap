@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
+import { PixelDissolve } from "@/components/ui/pixel-dissolve";
 
 interface HomeLandingProps {
   busy: boolean;
@@ -176,7 +177,8 @@ export function HomeLanding({
           </p>
         </div>
 
-        {/* 3 Fanned PocketCap UI Mockups (1 straight center, 2 slanted flanks with hover lift) */}
+        {/* 3 Fanned PocketCap UI Mockups (1 straight center, 2 slanted flanks with pixel dissolve reveal) */}
+        <PixelDissolve immediate cols={12} rows={12} tone="light" className="w-full rounded-[26px]">
         <div
           className="triad-stage"
           aria-label="PocketCap UI preview: Agent chat, Wallet pocket, and Owner approval"
@@ -340,6 +342,7 @@ export function HomeLanding({
             </div>
           </div>
         </div>
+        </PixelDissolve>
       </section>
 
       {/* 2. SCROLL-DRIVEN INTERACTIVE SHOWCASE (below the 3 hero mockups, Denim Blue Glass dashboard) */}
@@ -383,8 +386,15 @@ export function HomeLanding({
           })}
         </div>
 
-        {/* Sticky animated Denim Blue Glass walkthrough card */}
+        {/* Sticky animated Denim Blue Glass walkthrough card (pixel dissolve on each scene transition) */}
         <div className="flex flex-col items-center lg:sticky lg:top-10">
+          <PixelDissolve
+            triggerKey={scene}
+            cols={10}
+            rows={14}
+            tone="denim"
+            className="rounded-[24px]"
+          >
           <div className="blue-glass-panel relative h-[515px] w-[296px] overflow-hidden rounded-[24px]">
             {/* Scene 1 */}
             <div className={`timeline-scene text-white ${scene === 1 ? "is-active" : ""}`}>
@@ -531,6 +541,7 @@ export function HomeLanding({
               </div>
             </div>
           </div>
+          </PixelDissolve>
 
           <div className="mt-4 flex gap-2" role="tablist" aria-label="Walkthrough scenes">
             {([1, 2, 3] as const).map((n) => (
@@ -644,6 +655,7 @@ export function HomeLanding({
           </div>
         </div>
 
+        <PixelDissolve cols={16} rows={6} tone="denim" className="rounded-[20px]">
         <div
           data-reveal
           className="reveal-up blue-glass-panel flex flex-wrap items-center justify-between gap-5 rounded-[20px] p-7"
@@ -676,6 +688,7 @@ export function HomeLanding({
             </button>
           </div>
         </div>
+        </PixelDissolve>
       </section>
     </div>
   );
