@@ -228,27 +228,30 @@ h3,
 /* Soft sky-to-periwinkle radial glow strictly behind the 3 hero UI cards */
 .hero-triad-glow {
   position: absolute;
-  top: 2%;
+  top: -12%;
   left: 50%;
   transform: translateX(-50%);
-  width: 86%;
-  height: 74%;
+  width: 112%;
+  height: 92%;
   border-radius: 9999px;
   background: radial-gradient(
-    ellipse at center,
-    rgba(125, 211, 252, 0.55) 0%,
-    rgba(147, 197, 253, 0.35) 35%,
-    rgba(191, 219, 254, 0.15) 60%,
-    transparent 75%
+    ellipse at 50% 42%,
+    rgba(56, 189, 248, 0.72) 0%,
+    rgba(125, 211, 252, 0.58) 28%,
+    rgba(147, 197, 253, 0.36) 52%,
+    rgba(191, 219, 254, 0.14) 72%,
+    transparent 86%
   );
-  filter: blur(70px);
+  filter: blur(64px);
   pointer-events: none;
   z-index: 0;
 }
 
 @media (max-width: 767px) {
   .hero-triad-glow {
-    width: 100%;
+    top: -10%;
+    width: 108%;
+    height: 88%;
     filter: blur(40px);
   }
 }
