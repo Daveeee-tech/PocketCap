@@ -225,6 +225,34 @@ h3,
   50% { box-shadow: 0 0 0 6px rgba(14, 122, 90, 0.08); }
 }
 
+/* Soft sky-to-periwinkle radial glow strictly behind the 3 hero UI cards */
+.hero-triad-glow {
+  position: absolute;
+  top: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 86%;
+  height: 74%;
+  border-radius: 9999px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(125, 211, 252, 0.55) 0%,
+    rgba(147, 197, 253, 0.35) 35%,
+    rgba(191, 219, 254, 0.15) 60%,
+    transparent 75%
+  );
+  filter: blur(70px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+@media (max-width: 767px) {
+  .hero-triad-glow {
+    width: 100%;
+    filter: blur(40px);
+  }
+}
+
 /* Home 3-card triad (enlarged with extra width on center card + smooth float motion) */
 .triad-stage {
   position: relative;

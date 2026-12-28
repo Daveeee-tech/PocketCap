@@ -170,12 +170,15 @@ export function HomeLanding({
           </p>
         </div>
 
-        {/* 3 Fanned PocketCap UI Mockups (1 straight center, 2 slanted flanks with pixel dissolve reveal) */}
-        <PixelDissolve immediate cols={12} rows={12} tone="light" className="w-full rounded-[26px]">
-        <div
-          className="triad-stage"
-          aria-label="PocketCap UI preview: Agent chat, Wallet pocket, and Owner approval"
-        >
+        {/* 3 Fanned PocketCap UI Mockups (1 straight center, 2 slanted flanks with soft blue aura behind) */}
+        <div className="relative w-full overflow-visible">
+          <div className="hero-triad-glow" aria-hidden="true" />
+          <div className="relative z-10 w-full">
+            <PixelDissolve immediate cols={12} rows={12} tone="light" className="w-full rounded-[26px]">
+            <div
+              className="triad-stage"
+              aria-label="PocketCap UI preview: Agent chat, Wallet pocket, and Owner approval"
+            >
           {/* Left slanted mockup: Agent Chat + x402 Receipts */}
           <div className="triad-card triad-card-left">
             <div className="flex items-center justify-between text-[12px]" style={{ color: "var(--text-muted)" }}>
@@ -334,8 +337,10 @@ export function HomeLanding({
               </span>
             </div>
           </div>
+            </div>
+            </PixelDissolve>
+          </div>
         </div>
-        </PixelDissolve>
       </section>
 
       {/* Auto-playing Interactive Product Demo Showcase */}
