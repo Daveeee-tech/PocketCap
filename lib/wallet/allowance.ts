@@ -168,13 +168,14 @@ export async function readAgentAllowanceOnChain(
   const expired = validUntilLedger !== null && validUntilLedger <= currentLedger;
 
   // Read policy state directly from the spending_limit policy contract
+  // Contract signature: get_spending_limit_data(context_rule_id: u32, smart_account: Address)
   const policyRaw = (await simulateRead(
     server,
     STELLAR_CONFIG.spendingLimitPolicyAddress,
     "get_spending_limit_data",
     [
-      new Address(walletAddress).toScVal(),
       nativeToScVal(agentRule.id, { type: "u32" }),
+      new Address(walletAddress).toScVal(),
     ],
   )) as RawSpendingLimitData | null;
 
