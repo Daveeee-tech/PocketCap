@@ -19,6 +19,7 @@ import { readSessionFromRequest } from "@/lib/wallet/session";
 import { saveTransactionRecord } from "@/lib/db/transactions";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const FAUCET_AMOUNT_BASE_UNITS = 100_000_000n; // $10.00 Testnet USDC
 

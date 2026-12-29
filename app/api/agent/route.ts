@@ -30,6 +30,7 @@ import { saveTransactionRecord } from "@/lib/db/transactions";
 import type { ServiceId } from "@/lib/config";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function selectModel() {
   const customModel = process.env.AI_MODEL?.trim();

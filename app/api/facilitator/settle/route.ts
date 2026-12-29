@@ -4,6 +4,7 @@ import { getPocketCapFacilitator } from "@/lib/x402/facilitator";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);

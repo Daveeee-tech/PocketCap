@@ -15,6 +15,7 @@ import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { readSessionFromRequest } from "@/lib/wallet/session";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 /**
  * Fee-sponsoring relay matching `smart-account-kit`'s `RelayerClient` contract:
@@ -45,11 +46,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const server = createRpcServer();
-  const networkPassphrase = STELLAR_CONFIG.networkPassphrase;
-  const relayKp = Keypair.fromSecret(getRelaySecretKey());
-
   try {
+    const server = createRpcServer();
+    const networkPassphrase = STELLAR_CONFIG.networkPassphrase;
+    const relayKp = Keypair.fromSecret(getRelaySecretKey());
     let txToSend: ReturnType<TransactionBuilder["build"]> | ReturnType<typeof TransactionBuilder.buildFeeBumpTransaction>;
 
     if (typeof body.func === "string" && Array.isArray(body.auth)) {
