@@ -99,6 +99,7 @@ export async function POST(request: Request) {
 
   const result = streamText({
     model,
+    maxRetries: 3,
     system: AGENT_SYSTEM_PROMPT,
     messages: await convertToModelMessages(body.messages ?? []),
     stopWhen: stepCountIs(APP_CONFIG.maxAgentSteps),

@@ -63,6 +63,8 @@ export function AgentChat({
   const activePaymentCallIdRef = useRef<string | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timeoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onRefreshWalletRef = useRef(onRefreshWallet);
+  onRefreshWalletRef.current = onRefreshWallet;
 
   const transport = useMemo(
     () => new DefaultChatTransport({ api: "/api/agent" }),
@@ -115,37 +117,42 @@ export function AgentChat({
       }
     }
 
-      if (newlyCompleted) {
-        flashedToolCalls.current.add(newlyCompleted.callId);
-        activePaymentCallIdRef.current = null;
-        clearOverlayTimers();
-        const outcome = classifyBuyServiceOutcome(newlyCompleted.output);
-        onRefreshWallet();
-        const priceText = newlyCompleted.output.priceDisplay
-          ? `${newlyCompleted.output.serviceName ?? "Payment"} · ${newlyCompleted.output.priceDisplay}`
-          : undefined;
-        setOverlay({
-          phase: outcome,
-          sublabel:
-            outcome === "approved"
-              ? priceText
-                ? `${priceText} confirmed on Stellar Testnet.`
-                : undefined
-              : outcome === "blocked"
-                ? newlyCompleted.output.errorCode === 3221
-                  ? "This would go over your daily limit."
-                  : newlyCompleted.output.errorExplanation
-                : newlyCompleted.output.message ||
-                  newlyCompleted.output.reason ||
-                  "The payment could not be completed.",
-        });
-        flashTimerRef.current = setTimeout(() => {
-          setOverlay({ phase: "idle" });
-        }, RESULT_FLASH_MS);
-        return;
-      }
+    if (newlyCompleted) {
+      flashedToolCalls.current.add(newlyCompleted.callId);
+      activePaymentCallIdRef.current = null;
+      clearOverlayTimers();
+      const outcome = classifyBuyServiceOutcome(newlyCompleted.output);
+      onRefreshWalletRef.current();
+      const priceText = newlyCompleted.output.priceDisplay
+        ? `${newlyCompleted.output.serviceName ?? "Payment"} · ${newlyCompleted.output.priceDisplay}`
+        : undefined;
+      setOverlay({
+        phase: outcome,
+        sublabel:
+          outcome === "approved"
+            ? priceText
+              ? `${priceText} confirmed on Stellar Testnet.`
+              : undefined
+            : outcome === "blocked"
+              ? newlyCompleted.output.errorCode === 3221
+                ? "This would go over your daily limit."
+                : newlyCompleted.output.errorExplanation
+              : newlyCompleted.output.message ||
+                newlyCompleted.output.reason ||
+                "The payment could not be completed.",
+      });
+      flashTimerRef.current = setTimeout(() => {
+        setOverlay({ phase: "idle" });
+      }, RESULT_FLASH_MS);
+      return;
+    }
 
-    if (inFlightCallId && activePaymentCallIdRef.current !== inFlightCallId) {
+    // Only start/keep the loading spinner while the request is actually streaming.
+    if (
+      isStreaming &&
+      inFlightCallId &&
+      activePaymentCallIdRef.current !== inFlightCallId
+    ) {
       activePaymentCallIdRef.current = inFlightCallId;
       clearOverlayTimers();
       setOverlay({
@@ -156,47 +163,49 @@ export function AgentChat({
         setOverlay({
           phase: "unknown",
           sublabel:
-            "This is taking longer than expected. Check your wallet activity before retrying.",
+            "This is taking longer than expected. Check your Transactions tab before retrying.",
         });
       }, PAYMENT_TIMEOUT_MS);
+      return;
     }
-  }, [messages, onRefreshWallet]);
 
-  // If a network/chat error happens while a payment spinner is active, flash "Something went wrong" and log it
+    // If streaming ended while a payment tool call never delivered output (e.g. AI provider 503),
+    // mark that call handled so the spinner NEVER re-opens in a loop, refresh wallet, and show Status unknown.
+    if (!isStreaming && activePaymentCallIdRef.current) {
+      flashedToolCalls.current.add(activePaymentCallIdRef.current);
+      activePaymentCallIdRef.current = null;
+      clearOverlayTimers();
+      onRefreshWalletRef.current();
+      setOverlay({
+        phase: "unknown",
+        sublabel:
+          "The chat connection dropped before the reply finished. Check your Transactions tab — the payment may have already succeeded.",
+      });
+    }
+  }, [messages, isStreaming]);
+
+  // If a network/chat error happens while a payment spinner is active, flash "Something went wrong" and stop the loop
   useEffect(() => {
     if (!error) return;
     if (activePaymentCallIdRef.current || overlay.phase === "loading") {
       const failedId =
         activePaymentCallIdRef.current || `netfail_${Date.now()}`;
+      flashedToolCalls.current.add(failedId);
       activePaymentCallIdRef.current = null;
       clearOverlayTimers();
       const reason =
         error.message ||
-        "Network error during payment. Check your wallet activity before retrying.";
+        "Connection interrupted during payment. Check your Transactions tab before retrying.";
       setOverlay({
         phase: "failed",
         sublabel: reason,
       });
-      void fetch("/api/wallet/transactions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: failedId,
-          kind: "agent_payment",
-          itemName: "Agent payment",
-          amountBaseUnits: "0",
-          amountDisplay: "$0.00",
-          status: "failed",
-          reason,
-        }),
-      })
-        .then(() => onRefreshWallet())
-        .catch(() => {});
+      onRefreshWalletRef.current();
       flashTimerRef.current = setTimeout(() => {
         setOverlay({ phase: "idle" });
       }, RESULT_FLASH_MS);
     }
-  }, [error, overlay.phase, onRefreshWallet]);
+  }, [error, overlay.phase]);
 
   // Observe completed tool parts to sync activity log, refresh balance, and surface pending approvals
   useEffect(() => {
@@ -368,10 +377,25 @@ export function AgentChat({
       <TransactionOverlay
         state={overlay}
         onDismissUnknown={() => {
+          if (activePaymentCallIdRef.current) {
+            flashedToolCalls.current.add(activePaymentCallIdRef.current);
+          }
+          // Mark any currently-incomplete buy_service parts as dismissed so the overlay never re-opens for them
+          for (const msg of messages) {
+            for (const part of msg.parts) {
+              if (part.type !== "tool-buy_service") continue;
+              const tp = part as unknown as { toolCallId?: string; state?: string };
+              if (tp.state !== "output-available") {
+                flashedToolCalls.current.add(
+                  tp.toolCallId ?? `${msg.id}-buy_service`,
+                );
+              }
+            }
+          }
           activePaymentCallIdRef.current = null;
           clearOverlayTimers();
           setOverlay({ phase: "idle" });
-          onRefreshWallet();
+          onRefreshWalletRef.current();
         }}
       />
 
