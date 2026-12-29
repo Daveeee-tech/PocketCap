@@ -1,4 +1,7 @@
+import dns from "node:dns";
 import { NextResponse } from "next/server";
+
+dns.setDefaultResultOrder("ipv4first");
 import { streamText, tool, stepCountIs, convertToModelMessages, type UIMessage } from "ai";
 import { google } from "@ai-sdk/google";
 import { anthropic } from "@ai-sdk/anthropic";
@@ -33,7 +36,7 @@ function selectModel() {
   const hasAnthropic = Boolean(process.env.ANTHROPIC_API_KEY?.trim());
 
   if (hasGoogle) {
-    return google(customModel || "gemini-flash-latest");
+    return google(customModel || "gemini-3.5-flash-lite");
   }
   if (hasAnthropic) {
     return anthropic(customModel || "claude-sonnet-4-5");
