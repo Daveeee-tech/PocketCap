@@ -98,26 +98,16 @@ export async function establishVerifiedSession(
     }
 
     const challengeBytes = base64UrlToUint8Array(chData.challenge);
-    const credIds =
-      chData.allowCredentialIds && chData.allowCredentialIds.length > 0
-        ? chData.allowCredentialIds
-        : credentialId
-          ? [credentialId]
-          : [];
-    const allowCredentials: PublicKeyCredentialDescriptor[] | undefined =
-      credIds.length > 0
-        ? credIds.map((id) => ({
-            type: "public-key",
-            id: base64UrlToUint8Array(id).buffer as ArrayBuffer,
-          }))
-        : undefined;
 
+    // Match smart-account-kit's working authenticatePasskey flow:
+    // set rpId explicitly and omit allowCredentials so Windows Hello / Chrome
+    // shows the native passkey picker instead of failing with "Something went wrong".
     const assertion = (await navigator.credentials.get({
       publicKey: {
-        challenge: challengeBytes.buffer as ArrayBuffer,
-        userVerification: "required",
+        challenge: challengeBytes as BufferSource,
+        rpId: window.location.hostname,
+        userVerification: "preferred",
         timeout: 60_000,
-        ...(allowCredentials ? { allowCredentials } : {}),
       },
     })) as PublicKeyCredential | null;
 
