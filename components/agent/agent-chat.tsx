@@ -3,15 +3,30 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { ExternalLink, ShieldAlert, CheckCircle2 } from "lucide-react";
-import { explorerTxUrl } from "@/lib/config";
 import { formatUsdDisplay } from "@/lib/stellar/amounts";
-import { truncateMiddle } from "@/lib/stellar/format";
 import { saveAgentSpendingLimit } from "@/lib/wallet/client";
-import type { ActivityItem, PendingApproval } from "@/lib/wallet/types";
+import type {
+  ActivityItem,
+  AgentAllowanceStatus,
+  PendingApproval,
+} from "@/lib/wallet/types";
+import { ChatMarkdown } from "@/components/agent/chat-markdown";
+import {
+  TransactionOverlay,
+  type TransactionOverlayState,
+} from "@/components/agent/transaction-overlay";
+import {
+  TransactionResultCard,
+  classifyBuyServiceOutcome,
+  type BuyServiceToolOutput,
+} from "@/components/agent/transaction-result-card";
+
+const RESULT_FLASH_MS = 1500;
+const PAYMENT_TIMEOUT_MS = 35_000;
 
 interface AgentChatProps {
   walletAddress: string;
+  allowance: AgentAllowanceStatus | null;
   sessionVerified: boolean;
   onVerifySession: () => void;
   onActivityEvent: (item: ActivityItem) => void;
@@ -27,6 +42,7 @@ const SUGGESTIONS = [
 
 export function AgentChat({
   walletAddress,
+  allowance,
   sessionVerified,
   onVerifySession,
   onActivityEvent,
@@ -39,7 +55,14 @@ export function AgentChat({
     Record<string, "approved" | "declined">
   >({});
   const [approvalError, setApprovalError] = useState<string | null>(null);
+  const [overlay, setOverlay] = useState<TransactionOverlayState>({
+    phase: "idle",
+  });
   const recordedToolCalls = useRef<Set<string>>(new Set());
+  const flashedToolCalls = useRef<Set<string>>(new Set());
+  const activePaymentCallIdRef = useRef<string | null>(null);
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timeoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const transport = useMemo(
     () => new DefaultChatTransport({ api: "/api/agent" }),
@@ -48,6 +71,113 @@ export function AgentChat({
 
   const { messages, sendMessage, status, error } = useChat({ transport });
   const isStreaming = status === "submitted" || status === "streaming";
+  const isLocked = isStreaming || overlay.phase !== "idle";
+
+  const clearOverlayTimers = () => {
+    if (flashTimerRef.current) {
+      clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = null;
+    }
+    if (timeoutTimerRef.current) {
+      clearTimeout(timeoutTimerRef.current);
+      timeoutTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      clearOverlayTimers();
+    };
+  }, []);
+
+  // Drive full-screen loading overlay + 1.5s result flash from real tool-buy_service lifecycle
+  useEffect(() => {
+    let inFlightCallId: string | null = null;
+    let newlyCompleted: { callId: string; output: BuyServiceToolOutput } | null =
+      null;
+
+    for (const msg of messages) {
+      for (const part of msg.parts) {
+        if (part.type !== "tool-buy_service") continue;
+        const tp = part as unknown as {
+          toolCallId?: string;
+          state?: string;
+          output?: BuyServiceToolOutput;
+        };
+        const callId = tp.toolCallId ?? `${msg.id}-buy_service`;
+        if (tp.state === "output-available") {
+          if (!flashedToolCalls.current.has(callId)) {
+            newlyCompleted = { callId, output: tp.output ?? {} };
+          }
+        } else if (!flashedToolCalls.current.has(callId)) {
+          inFlightCallId = callId;
+        }
+      }
+    }
+
+    if (newlyCompleted) {
+      flashedToolCalls.current.add(newlyCompleted.callId);
+      activePaymentCallIdRef.current = null;
+      clearOverlayTimers();
+      const outcome = classifyBuyServiceOutcome(newlyCompleted.output);
+      const priceText = newlyCompleted.output.priceDisplay
+        ? `${newlyCompleted.output.serviceName ?? "Payment"} · ${newlyCompleted.output.priceDisplay}`
+        : undefined;
+      setOverlay({
+        phase: outcome,
+        sublabel:
+          outcome === "approved"
+            ? priceText
+              ? `${priceText} confirmed on Stellar Testnet.`
+              : undefined
+            : outcome === "blocked"
+              ? newlyCompleted.output.errorCode === 3221
+                ? "This would go over your daily limit."
+                : newlyCompleted.output.errorExplanation
+              : newlyCompleted.output.message ||
+                newlyCompleted.output.reason ||
+                "The payment could not be completed.",
+      });
+      flashTimerRef.current = setTimeout(() => {
+        setOverlay({ phase: "idle" });
+      }, RESULT_FLASH_MS);
+      return;
+    }
+
+    if (inFlightCallId && activePaymentCallIdRef.current !== inFlightCallId) {
+      activePaymentCallIdRef.current = inFlightCallId;
+      clearOverlayTimers();
+      setOverlay({
+        phase: "loading",
+        label: "Processing payment...",
+      });
+      timeoutTimerRef.current = setTimeout(() => {
+        setOverlay({
+          phase: "unknown",
+          sublabel:
+            "This is taking longer than expected. Check your wallet activity before retrying.",
+        });
+      }, PAYMENT_TIMEOUT_MS);
+    }
+  }, [messages]);
+
+  // If a network/chat error happens while a payment spinner is active, flash "Something went wrong"
+  useEffect(() => {
+    if (!error) return;
+    if (activePaymentCallIdRef.current || overlay.phase === "loading") {
+      activePaymentCallIdRef.current = null;
+      clearOverlayTimers();
+      setOverlay({
+        phase: "failed",
+        sublabel:
+          error.message ||
+          "Network error during payment. Check your wallet activity before retrying.",
+      });
+      flashTimerRef.current = setTimeout(() => {
+        setOverlay({ phase: "idle" });
+      }, RESULT_FLASH_MS);
+    }
+  }, [error, overlay.phase]);
 
   // Observe completed tool parts to sync activity log, refresh balance, and surface pending approvals
   useEffect(() => {
@@ -117,9 +247,20 @@ export function AgentChat({
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
     const trimmed = input.trim();
-    if (!trimmed || isStreaming || !sessionVerified) return;
+    if (!trimmed || isLocked || !sessionVerified) return;
     setInput("");
     void sendMessage({ text: trimmed });
+  };
+
+  const handleRequestLimitIncreaseFromCard = (item: {
+    serviceId?: string;
+    serviceName: string;
+    priceDisplay: string;
+  }) => {
+    if (isLocked || !sessionVerified) return;
+    void sendMessage({
+      text: `Please request a limit increase so I can buy ${item.serviceName} (${item.priceDisplay}).`,
+    });
   };
 
   const handleApprove = async (approval: PendingApproval) => {
@@ -155,10 +296,21 @@ export function AgentChat({
   };
 
   return (
-    <div
-      className="flex flex-col gap-3.5 rounded-[14px] border p-5"
-      style={{ borderColor: "var(--border)", background: "var(--surface)" }}
-    >
+    <>
+      <TransactionOverlay
+        state={overlay}
+        onDismissUnknown={() => {
+          activePaymentCallIdRef.current = null;
+          clearOverlayTimers();
+          setOverlay({ phase: "idle" });
+          onRefreshWallet();
+        }}
+      />
+
+      <div
+        className="flex flex-col gap-3.5 rounded-[14px] border p-5"
+        style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+      >
       <div className="flex items-center justify-between">
         <h2 className="font-display text-[18px] font-semibold">Agent</h2>
         <span className="text-[13px]" style={{ color: "var(--text-muted)" }}>
@@ -202,14 +354,14 @@ export function AgentChat({
                 return (
                   <div
                     key={idx}
-                    className={`rounded-xl px-3.5 py-2.5 text-[14px] whitespace-pre-wrap ${
+                    className={`rounded-xl px-3.5 py-2.5 text-[14px] ${
                       isUser
-                        ? "max-w-[88%] self-end bg-[#24367f] text-white"
-                        : ""
+                        ? "max-w-[88%] self-end whitespace-pre-wrap bg-[#24367f] text-white"
+                        : "text-[#121738]"
                     }`}
                     style={!isUser ? { background: "var(--bg)" } : undefined}
                   >
-                    {part.text}
+                    {isUser ? part.text : <ChatMarkdown text={part.text} />}
                   </div>
                 );
               }
@@ -217,7 +369,7 @@ export function AgentChat({
               if (part.type === "tool-buy_service") {
                 const tp = part as unknown as {
                   state?: string;
-                  output?: Record<string, unknown>;
+                  output?: BuyServiceToolOutput;
                 };
                 if (tp.state !== "output-available") {
                   return (
@@ -226,67 +378,18 @@ export function AgentChat({
                       className="rounded-xl border px-3.5 py-2.5 text-[13px]"
                       style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}
                     >
-                      Requesting x402 quote &amp; signing with agent key...
-                    </div>
-                  );
-                }
-                const out = tp.output ?? {};
-                if (out.status === "paid") {
-                  const hash = String(out.transactionHash ?? "");
-                  return (
-                    <div
-                      key={idx}
-                      className="rounded-xl border p-3.5 text-[13px]"
-                      style={{ borderColor: "var(--border)" }}
-                    >
-                      <div className="mb-1 flex items-center justify-between font-semibold">
-                        <span className="inline-flex items-center gap-1.5">
-                          <CheckCircle2 className="h-4 w-4 text-[#0e7a5a]" />
-                          {String(out.serviceName ?? "Purchase")}
-                        </span>
-                        <span className="tabular-nums">
-                          {String(out.priceDisplay ?? "")}
-                        </span>
-                      </div>
-                      <div className="text-[12px] font-medium" style={{ color: "var(--paid)" }}>
-                        Price received · Signed · Settled · Data delivered
-                      </div>
-                      {hash && (
-                        <a
-                          href={explorerTxUrl(hash)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mt-1.5 inline-flex items-center gap-1 text-[12px] underline"
-                          style={{ color: "var(--link)" }}
-                        >
-                          {truncateMiddle(hash)}
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
+                      Processing payment...
                     </div>
                   );
                 }
                 return (
-                  <div
+                  <TransactionResultCard
                     key={idx}
-                    className="rounded-xl border p-3.5 text-[13px]"
-                    style={{
-                      borderColor: "rgba(190, 52, 42, 0.35)",
-                      background: "var(--stop-bg)",
-                      color: "var(--stop)",
-                    }}
-                  >
-                    <div className="mb-1 flex items-center justify-between font-semibold">
-                      <span className="inline-flex items-center gap-1.5">
-                        <ShieldAlert className="h-4 w-4" />
-                        {String(out.errorTitle ?? "Blocked")}
-                      </span>
-                      <span className="tabular-nums">{String(out.priceDisplay ?? "")}</span>
-                    </div>
-                    <p className="text-[12px]">
-                      {String(out.errorExplanation ?? "Payment blocked by smart account.")}
-                    </p>
-                  </div>
+                    output={tp.output ?? {}}
+                    allowance={allowance}
+                    disabled={isLocked || !sessionVerified}
+                    onRequestLimitIncrease={handleRequestLimitIncreaseFromCard}
+                  />
                 );
               }
 
@@ -401,7 +504,7 @@ export function AgentChat({
           <button
             key={s.label}
             type="button"
-            disabled={!sessionVerified || isStreaming}
+            disabled={!sessionVerified || isLocked}
             onClick={() => setInput(s.prompt)}
             className="min-h-[36px] rounded-full border px-3 text-[13px] transition-colors hover:border-[#24367f]"
             style={{
@@ -421,7 +524,7 @@ export function AgentChat({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          disabled={!sessionVerified || isStreaming}
+          disabled={!sessionVerified || isLocked}
           placeholder="Ask the agent to buy data..."
           aria-label="Message the agent"
           className="min-h-[44px] flex-1 rounded-full border px-4 text-[14px]"
@@ -429,12 +532,13 @@ export function AgentChat({
         />
         <button
           type="submit"
-          disabled={!sessionVerified || isStreaming || !input.trim()}
+          disabled={!sessionVerified || isLocked || !input.trim()}
           className="btn-glass btn-glass-primary px-5 text-[14px]"
         >
-          {isStreaming ? "..." : "Send"}
+          {isLocked ? "..." : "Send"}
         </button>
       </form>
-    </div>
+      </div>
+    </>
   );
 }

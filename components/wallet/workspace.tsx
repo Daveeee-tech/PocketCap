@@ -582,6 +582,7 @@ export function PocketCapWorkspace() {
           <div className={activeTab === "agent" ? "block" : "hidden lg:block"}>
             <AgentChat
               walletAddress={walletAddress}
+              allowance={allowance}
               sessionVerified={sessionVerified}
               onVerifySession={handleVerifySession}
               onActivityEvent={appendLocalActivity}
