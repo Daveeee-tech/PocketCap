@@ -27,6 +27,10 @@ export function getSmartAccountKit(): SmartAccountKit {
     typeof window !== "undefined"
       ? `${window.location.origin}/api/relay`
       : "/api/relay";
+  const indexerUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/api/indexer`
+      : undefined;
 
   kitInstance = new SmartAccountKit({
     rpcUrl: STELLAR_CONFIG.rpcUrl,
@@ -35,6 +39,7 @@ export function getSmartAccountKit(): SmartAccountKit {
     webauthnVerifierAddress: STELLAR_CONFIG.webauthnVerifierAddress,
     ed25519VerifierAddress: STELLAR_CONFIG.ed25519VerifierAddress,
     relayerUrl,
+    indexerUrl,
     rpName: APP_CONFIG.name,
     storage: new IndexedDBStorage(),
   });
