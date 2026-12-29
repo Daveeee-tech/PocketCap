@@ -170,7 +170,7 @@ export function FaqSection() {
                       }}
                       className="overflow-hidden"
                     >
-                      <div className="pr-5 pb-4.5 pl-[50px] text-[14px] leading-relaxed text-[#565d7d]">
+                      <div className="px-4 pb-4.5 text-[14px] leading-relaxed text-[#565d7d] sm:pr-5 sm:pl-[50px]">
                         {item.answer}
                       </div>
                     </motion.div>

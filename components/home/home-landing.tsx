@@ -91,10 +91,10 @@ export function HomeLanding({
   return (
     <div className="mx-auto max-w-[1240px] px-5 pt-7 pb-16 sm:px-6">
       {/* Top nav */}
-      <header className="mb-9 flex items-center justify-between gap-4">
-        <div className="font-display flex items-center gap-2.5 text-[20px] font-bold text-[#24367f]">
+      <header className="mb-7 flex items-center justify-between gap-2 sm:mb-9 sm:gap-4">
+        <div className="font-display flex items-center gap-2 text-[18px] font-bold text-[#24367f] sm:gap-2.5 sm:text-[20px]">
           <span
-            className="relative inline-block h-7 w-7 rounded-[8px_8px_12px_12px] bg-[#24367f]"
+            className="relative inline-block h-7 w-7 shrink-0 rounded-[8px_8px_12px_12px] bg-[#24367f]"
             aria-hidden="true"
           >
             <span className="stitch-line absolute top-[7px] right-1 left-1" />
@@ -103,7 +103,7 @@ export function HomeLanding({
         </div>
 
         <div
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-full border px-3.5 text-[13px] font-medium"
+          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium sm:min-h-[40px] sm:gap-2 sm:px-3.5 sm:text-[13px]"
           style={{
             borderColor: "var(--border)",
             background: "var(--surface)",
@@ -116,13 +116,13 @@ export function HomeLanding({
       </header>
 
       {/* 1. OPENING HERO: Exact wallet-screen-mock.html 3 fanned mockups */}
-      <section className="mb-14 grid min-h-[550px] grid-cols-1 items-center gap-9 lg:grid-cols-[1fr_1.3fr]">
+      <section className="mb-12 grid grid-cols-1 items-center gap-8 sm:mb-14 lg:min-h-[550px] lg:grid-cols-[1fr_1.3fr] lg:gap-9">
         <div className="relative z-20">
-          <h1 className="font-display mb-4 text-[38px] leading-[1.06] font-bold tracking-[-0.025em] text-[#121738] lg:text-[52px]">
+          <h1 className="font-display mb-3.5 text-[34px] leading-[1.06] font-bold tracking-[-0.025em] text-[#121738] sm:mb-4 sm:text-[42px] lg:text-[52px]">
             {APP_CONFIG.tagline}
           </h1>
           <p
-            className="mb-7 max-w-[460px] text-[16px] leading-[1.58]"
+            className="mb-6 max-w-[460px] text-[15px] leading-[1.58] sm:mb-7 sm:text-[16px]"
             style={{ color: "var(--text-muted)" }}
           >
             Create a passkey smart wallet on Stellar Testnet, set a hard 24-hour
@@ -130,12 +130,12 @@ export function HomeLanding({
             over-limit request waits for your passkey approval.
           </p>
 
-          <div className="mb-4 flex flex-wrap gap-3">
+          <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:gap-3">
             <button
               type="button"
               disabled={busy || !passkeySupported}
               onClick={onCreateWallet}
-              className="btn-glass btn-glass-primary"
+              className="btn-glass btn-glass-primary w-full sm:w-auto"
             >
               {busy ? "Working..." : "Create wallet with passkey"}
             </button>
@@ -143,7 +143,7 @@ export function HomeLanding({
               type="button"
               disabled={busy || !passkeySupported}
               onClick={onSignIn}
-              className="btn-glass btn-glass-secondary"
+              className="btn-glass btn-glass-secondary w-full sm:w-auto"
             >
               Sign in
             </button>
@@ -245,13 +245,13 @@ export function HomeLanding({
             </div>
 
             <div className="grid grid-cols-3 gap-1.5">
-              <div className="rounded-full bg-[#24367f] py-1.5 text-center text-[11px] font-semibold text-white">
+              <div className="flex items-center justify-center rounded-full bg-[#24367f] px-1 py-1.5 text-center text-[10px] font-semibold whitespace-nowrap text-white sm:text-[11px]">
                 Send
               </div>
-              <div className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] py-1.5 text-center text-[11px] font-semibold text-[#121738]">
+              <div className="flex items-center justify-center rounded-full border border-[#d8dceb] bg-[#f3f5fa] px-1 py-1.5 text-center text-[10px] font-semibold whitespace-nowrap text-[#121738] sm:text-[11px]">
                 Receive
               </div>
-              <div className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] py-1.5 text-center text-[11px] font-semibold text-[#121738]">
+              <div className="flex items-center justify-center rounded-full border border-[#d8dceb] bg-[#f3f5fa] px-1 py-1.5 text-center text-[10px] font-semibold whitespace-nowrap text-[#121738] sm:text-[11px]">
                 Get test USDC
               </div>
             </div>
@@ -492,10 +492,10 @@ export function HomeLanding({
         <PixelDissolve cols={16} rows={6} tone="denim" className="rounded-[20px]">
         <div
           data-reveal
-          className="reveal-up blue-glass-panel flex flex-wrap items-center justify-between gap-5 rounded-[20px] p-7"
+          className="reveal-up blue-glass-panel flex flex-col justify-between gap-5 rounded-[20px] p-5 sm:flex-row sm:flex-wrap sm:items-center sm:p-7"
         >
           <div>
-            <h3 className="font-display mb-1 text-[24px] font-bold text-white">
+            <h3 className="font-display mb-1 text-[22px] font-bold text-white sm:text-[24px]">
               Try {APP_CONFIG.name} on {APP_CONFIG.networkLabel}
             </h3>
             <p className="text-[14px] text-[#d7dff4]">
@@ -503,12 +503,12 @@ export function HomeLanding({
               real x402 payment in under a minute.
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:gap-3">
             <button
               type="button"
               disabled={busy || !passkeySupported}
               onClick={onCreateWallet}
-              className="btn-glass btn-glass-gold"
+              className="btn-glass btn-glass-gold w-full sm:w-auto"
             >
               Create wallet with passkey
             </button>
@@ -516,7 +516,7 @@ export function HomeLanding({
               type="button"
               disabled={busy || !passkeySupported}
               onClick={onSignIn}
-              className="btn-glass border-white/30 bg-white/15 text-white hover:bg-white/25"
+              className="btn-glass w-full border-white/30 bg-white/15 text-white hover:bg-white/25 sm:w-auto"
             >
               Sign in
             </button>

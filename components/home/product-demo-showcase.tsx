@@ -875,12 +875,12 @@ export function ProductDemoShowcase() {
         onMouseLeave={() => setHovered(false)}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="mx-auto overflow-hidden rounded-3xl border border-[#d8dceb] bg-[#f8f9fc] p-5 shadow-[0_20px_50px_rgba(18,23,56,0.08)] sm:p-8"
+        className="mx-auto overflow-hidden rounded-3xl border border-[#d8dceb] bg-[#f8f9fc] p-3.5 shadow-[0_20px_50px_rgba(18,23,56,0.08)] sm:p-8"
       >
         {/* Stage + Right Live Panel */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.45fr_0.95fr]">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[1.45fr_0.95fr]">
           {/* Left/Center Main Interactive Stage */}
-          <div className="relative flex min-h-[330px] flex-col justify-between overflow-hidden rounded-2xl border border-[#e3e6f2] bg-[#f3f5fa] p-5 sm:p-6">
+          <div className="relative flex min-h-[300px] flex-col justify-between overflow-hidden rounded-2xl border border-[#e3e6f2] bg-[#f3f5fa] p-3.5 sm:min-h-[330px] sm:p-6">
             <AnimatePresence mode="wait">
               <motion.div
                 key={feature.id}
@@ -895,7 +895,7 @@ export function ProductDemoShowcase() {
             </AnimatePresence>
 
             {/* Centered floating morphing pill + ripple rings */}
-            <div className="mt-5 flex flex-col items-center gap-2 pt-2">
+            <div className="mt-4 flex flex-col items-center gap-2 pt-2 sm:mt-5">
               <FloatingStatusPill
                 step={step}
                 pills={feature.pills}
@@ -915,7 +915,7 @@ export function ProductDemoShowcase() {
         <div
           role="tablist"
           aria-label="PocketCap features"
-          className="mt-6 flex gap-2 overflow-x-auto pb-1"
+          className="mt-5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:mt-6 [&::-webkit-scrollbar]:hidden"
         >
           {FEATURES.map((item, idx) => {
             const Icon = item.icon;

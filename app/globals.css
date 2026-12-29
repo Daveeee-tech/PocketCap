@@ -425,33 +425,51 @@ h3,
 }
 
 @media (max-width: 960px) {
-  .triad-card {
-    width: 210px;
-    min-height: 410px;
-    padding: 14px 12px;
-  }
   .triad-stage {
-    height: 440px;
+    height: 470px;
+  }
+  .triad-card {
+    width: 220px;
+    min-height: 420px;
+    padding: 14px 12px;
+    gap: 10px;
+  }
+  .triad-card-center {
+    width: 256px;
+    min-height: 445px;
   }
 }
 
 @media (max-width: 640px) {
   .triad-stage {
-    height: 390px;
-    overflow: hidden;
+    height: 485px;
+    overflow: visible;
     clip-path: none;
+    padding-top: 6px;
   }
   .triad-card {
-    width: 178px;
-    min-height: 356px;
-    padding: 12px 10px;
-    border-radius: 18px;
+    top: 10px;
+    width: 204px;
+    min-height: 415px;
+    padding: 12px 11px 14px;
+    border-radius: 20px;
+    gap: 9px;
+  }
+  .triad-card-center {
+    width: 248px;
+    min-height: 452px;
+    padding: 14px 13px 16px;
   }
   .triad-card-left {
-    transform: translateX(-34%) translateY(4%) scale(0.84) rotate(-5deg);
+    transform: translateX(-32%) translateY(5%) scale(0.84) rotate(-5deg);
+    animation: none;
   }
   .triad-card-right {
-    transform: translateX(34%) translateY(4%) scale(0.84) rotate(5deg);
+    transform: translateX(32%) translateY(5%) scale(0.84) rotate(5deg);
+    animation: none;
+  }
+  .triad-card-center {
+    animation: none;
   }
 }
 

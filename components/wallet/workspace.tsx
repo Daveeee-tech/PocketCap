@@ -284,7 +284,7 @@ export function PocketCapWorkspace() {
   ];
 
   return (
-    <div className="min-h-screen pb-20 lg:pb-8">
+    <div className="min-h-screen pb-24 lg:pb-8">
       {toast && (
         <div
           role="status"
@@ -336,9 +336,11 @@ export function PocketCapWorkspace() {
           </div>
         </aside>
 
-        {/* Center Column */}
+        {/* Center Column (hidden on mobile when Agent tab is selected so Agent opens immediately at top) */}
         <section
-          className="rounded-[14px] border p-5 sm:p-6"
+          className={`rounded-[14px] border p-4 sm:p-6 ${
+            activeTab === "agent" ? "hidden lg:block" : "block"
+          }`}
           style={{ borderColor: "var(--border)", background: "var(--surface)" }}
         >
           {/* Mobile header */}
@@ -393,8 +395,12 @@ export function PocketCapWorkspace() {
             </div>
           ) : (
             <>
-              {/* Balance header */}
-              <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+              {/* Balance header (hidden on mobile Activity tab so Activity opens right at the top) */}
+              <div
+                className={`mb-5 flex flex-wrap items-start justify-between gap-4 ${
+                  activeTab === "activity" ? "hidden lg:flex" : "flex"
+                }`}
+              >
                 <div>
                   <div className="mb-1 flex items-center gap-2 text-[14px]" style={{ color: "var(--text-muted)" }}>
                     <span>Wallet balance</span>
@@ -436,8 +442,12 @@ export function PocketCapWorkspace() {
                 </button>
               </div>
 
-              {/* Action row */}
-              <div className="mb-6 flex flex-wrap gap-2.5">
+              {/* Action row (hidden on mobile Activity tab) */}
+              <div
+                className={`mb-6 flex flex-wrap gap-2.5 ${
+                  activeTab === "activity" ? "hidden lg:flex" : "flex"
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => setSendOpen(true)}
@@ -547,7 +557,7 @@ export function PocketCapWorkspace() {
           )}
         </section>
 
-        {/* Right Column: The Pocket + Agent Chat */}
+        {/* Right Column: The Pocket + Agent Chat (on mobile: Pocket on Wallet/Agent, AgentChat on Agent tab) */}
         <aside
           className={`flex flex-col gap-4 ${
             activeTab === "agent" || activeTab === "wallet" ? "flex" : "hidden lg:flex"
@@ -561,14 +571,16 @@ export function PocketCapWorkspace() {
             onRevoke={() => setLimitSheetMode("revoke")}
           />
 
-          <AgentChat
-            walletAddress={walletAddress}
-            sessionVerified={sessionVerified}
-            onVerifySession={handleVerifySession}
-            onActivityEvent={appendLocalActivity}
-            onRefreshWallet={() => void refreshWalletData(walletAddress)}
-            onPendingApprovalChange={setPendingApproval}
-          />
+          <div className={activeTab === "agent" ? "block" : "hidden lg:block"}>
+            <AgentChat
+              walletAddress={walletAddress}
+              sessionVerified={sessionVerified}
+              onVerifySession={handleVerifySession}
+              onActivityEvent={appendLocalActivity}
+              onRefreshWallet={() => void refreshWalletData(walletAddress)}
+              onPendingApprovalChange={setPendingApproval}
+            />
+          </div>
         </aside>
       </main>
 
