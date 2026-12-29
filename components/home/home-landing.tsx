@@ -179,14 +179,14 @@ export function HomeLanding({
               className="triad-stage"
               aria-label="PocketCap UI preview: Agent chat, Wallet pocket, and Owner approval"
             >
-          {/* Left slanted mockup: Agent Chat + x402 Receipts */}
+          {/* Left slanted mockup: Real AgentChat (components/agent/agent-chat.tsx) */}
           <div className="triad-card triad-card-left">
             <div className="flex items-center justify-between text-[12px]" style={{ color: "var(--text-muted)" }}>
-              <strong className="text-[13px] text-[#121738]">Agent chat</strong>
+              <strong className="font-display text-[14px] text-[#121738]">Agent</strong>
               <span>x402 Testnet</span>
             </div>
-            <div className="max-w-[88%] self-end rounded-[12px_12px_4px_12px] bg-[#24367f] px-3 py-2 text-[12px] text-white">
-              Buy the weather and market brief.
+            <div className="max-w-[88%] self-end rounded-xl bg-[#24367f] px-3 py-2 text-[12px] text-white">
+              Buy the market brief ($0.25).
             </div>
             <div className="rounded-xl border p-2.5 text-[12px]" style={{ borderColor: "var(--border)" }}>
               <div className="mb-1 flex justify-between font-semibold text-[#121738]">
@@ -196,30 +196,33 @@ export function HomeLanding({
               <div className="text-[11px] font-medium text-[#0e7a5a]">
                 Price received · Signed · Settled · Data delivered
               </div>
+              <div className="tabular-nums mt-1 text-[11px] text-[#24367f] underline">
+                bceff2...cd7a
+              </div>
             </div>
             <div className="rounded-xl border p-2.5 text-[12px]" style={{ borderColor: "var(--border)" }}>
               <div className="mb-1 flex justify-between font-semibold text-[#121738]">
                 <span>Weather snapshot</span>
                 <span className="tabular-nums">$0.05</span>
               </div>
-              <div className="tabular-nums text-[11px] font-medium text-[#0e7a5a]">
-                Settled · 2a19...90be
+              <div className="text-[11px] font-medium text-[#0e7a5a]">
+                Price received · Signed · Settled · Data delivered
               </div>
             </div>
-            <div className="mt-auto flex items-center justify-between rounded-[10px] bg-[#f3f5fa] px-2.5 py-2 text-[12px]">
-              <div>
-                <div className="font-semibold text-[#121738]">Lagos · 30°C</div>
-                <div className="text-[11px] text-[#565d7d]">
-                  Sample data · Paid on-chain
-                </div>
-              </div>
-              <span className="rounded-full bg-[#e7f5f0] px-2 py-0.5 text-[11px] font-semibold text-[#0e7a5a]">
-                Paid
+            <div className="mt-auto flex flex-wrap gap-1.5">
+              <span className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] px-2.5 py-1 text-[11px] font-medium text-[#121738]">
+                Weather $0.05
+              </span>
+              <span className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] px-2.5 py-1 text-[11px] font-medium text-[#121738]">
+                Market brief $0.25
+              </span>
+              <span className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] px-2.5 py-1 text-[11px] font-medium text-[#121738]">
+                Premium report $2.00
               </span>
             </div>
           </div>
 
-          {/* Center straight foreground mockup: Wallet + The Pocket */}
+          {/* Center straight foreground mockup: Real PocketCapWorkspace + PocketCard */}
           <div className="triad-card triad-card-center">
             <div className="flex items-center justify-between text-[12px]">
               <strong className="font-display text-[14px] text-[#24367f]">
@@ -233,7 +236,7 @@ export function HomeLanding({
 
             <div>
               <div className="text-[12px] text-[#565d7d]">Wallet balance</div>
-              <div className="font-display tabular-nums text-[32px] leading-tight font-bold text-[#121738]">
+              <div className="font-display tabular-nums text-[32px] leading-tight font-semibold text-[#121738]">
                 $19.70
                 <span className="ml-1 text-[13px] font-medium text-[#565d7d]">
                   USDC
@@ -241,19 +244,22 @@ export function HomeLanding({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-full bg-[#24367f] py-2 text-center text-[12px] font-semibold text-white">
+            <div className="grid grid-cols-3 gap-1.5">
+              <div className="rounded-full bg-[#24367f] py-1.5 text-center text-[11px] font-semibold text-white">
                 Send
               </div>
-              <div className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] py-2 text-center text-[12px] font-semibold text-[#121738]">
+              <div className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] py-1.5 text-center text-[11px] font-semibold text-[#121738]">
                 Receive
+              </div>
+              <div className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] py-1.5 text-center text-[11px] font-semibold text-[#121738]">
+                Get test USDC
               </div>
             </div>
 
             <div className="pocket-shell rounded-[14px_14px_26px_26px] px-3.5 pt-3.5 pb-4">
               <div className="stitch-line relative z-10 mb-2 flex items-baseline justify-between pt-2.5 text-[11px]">
-                <span className="text-[#e6ebf8]">Daily limit (24h)</span>
-                <strong className="tabular-nums text-[13px] text-[#f5b32e]">
+                <span className="text-[#e6ebf8]">Daily limit (in the last 24 hours)</span>
+                <strong className="tabular-nums text-[12px] text-[#f5b32e]">
                   $1.00
                 </strong>
               </div>
@@ -268,33 +274,35 @@ export function HomeLanding({
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-[10px] bg-[#f3f5fa] px-2.5 py-2 text-[12px]">
+            <div className="flex items-center justify-between border-b border-[#d8dceb] py-1.5 text-[12px]">
               <div>
                 <div className="font-semibold text-[#121738]">Market brief</div>
                 <div className="text-[11px] text-[#565d7d]">Agent · 2m ago</div>
               </div>
-              <strong className="tabular-nums text-[#121738]">-$0.25</strong>
-            </div>
-            <div className="flex items-center justify-between rounded-[10px] bg-[#f3f5fa] px-2.5 py-2 text-[12px]">
-              <div>
-                <div className="font-semibold text-[#121738]">Weather snapshot</div>
-                <div className="text-[11px] text-[#565d7d]">Agent · 6m ago</div>
+              <div className="flex items-center gap-1.5">
+                <span className="rounded-full bg-[#e7f5f0] px-2 py-0.5 text-[10px] font-semibold text-[#0e7a5a]">
+                  Paid
+                </span>
+                <strong className="tabular-nums text-[#121738]">-$0.25</strong>
               </div>
-              <strong className="tabular-nums text-[#121738]">-$0.05</strong>
+            </div>
+            <div className="flex items-center justify-between py-1 text-[11px] text-[#565d7d]">
+              <span>Example preview</span>
+              <span>Testnet only</span>
             </div>
           </div>
 
-          {/* Right slanted mockup: Blocked + Passkey Approval */}
+          {/* Right slanted mockup: Real PocketCard overflow + AgentChat approval card */}
           <div className="triad-card triad-card-right">
             <div className="flex items-center justify-between text-[12px]">
-              <strong className="text-[13px] text-[#121738]">Owner approval</strong>
+              <strong className="font-display text-[14px] text-[#121738]">Agent</strong>
               <span className="rounded-full bg-[#fceceb] px-2 py-0.5 text-[11px] font-semibold text-[#be342a]">
                 Blocked
               </span>
             </div>
 
-            <div className="rounded-xl border-2 border-dashed border-[#f5b32e] bg-[#f5b32e]/15 p-2.5 text-[12px] font-semibold text-[#121738]">
-              Premium report ($2.00) is $1.30 over your daily cap
+            <div className="rounded-xl border-2 border-dashed border-[#f5b32e] bg-[#f5b32e]/15 p-2.5 text-[11px] font-semibold text-[#121738]">
+              Premium report ($2.00) needs $1.30 more above your daily cap
             </div>
 
             <div className="flex flex-col gap-2.5 rounded-[14px] border-2 border-[#f5b32e] bg-white p-3">
@@ -303,7 +311,7 @@ export function HomeLanding({
                   Limit increase requested
                 </div>
                 <div className="text-[11px] text-[#565d7d]">
-                  Smart account refused payment on-chain (error 3221).
+                  Payment blocked by smart account (error 3221).
                 </div>
               </div>
               <div className="tabular-nums grid grid-cols-3 gap-1.5 rounded-lg bg-[#f3f5fa] p-2 text-[11px]">
@@ -312,29 +320,27 @@ export function HomeLanding({
                   <strong className="text-[#121738]">$1.00</strong>
                 </div>
                 <div>
-                  <div className="text-[#565d7d]">Spent</div>
+                  <div className="text-[#565d7d]">Spent (24h)</div>
                   <strong className="text-[#121738]">$0.30</strong>
                 </div>
                 <div>
-                  <div className="text-[#565d7d]">New</div>
+                  <div className="text-[#565d7d]">New limit</div>
                   <strong className="text-[#121738]">$3.00</strong>
                 </div>
               </div>
-              <div className="rounded-full bg-[#f5b32e] py-2 text-center text-[12px] font-semibold text-[#121738]">
-                Approve with passkey
+              <div className="flex gap-1.5">
+                <div className="flex-1 rounded-full bg-[#f5b32e] py-2 text-center text-[11px] font-semibold text-[#121738]">
+                  Approve with passkey
+                </div>
+                <div className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] px-3 py-2 text-center text-[11px] font-semibold text-[#121738]">
+                  Decline
+                </div>
               </div>
             </div>
 
-            <div className="mt-auto flex items-center justify-between rounded-[10px] bg-[#f3f5fa] px-2.5 py-2 text-[12px]">
-              <div>
-                <div className="font-semibold text-[#121738]">No fake hash</div>
-                <div className="text-[11px] text-[#565d7d]">
-                  Refused at simulation
-                </div>
-              </div>
-              <span className="rounded-full bg-[#fceceb] px-2 py-0.5 text-[11px] font-semibold text-[#be342a]">
-                3221
-              </span>
+            <div className="mt-auto rounded-xl border border-[#be342a]/30 bg-[#fceceb] px-2.5 py-2 text-[11px] text-[#be342a]">
+              <div className="font-semibold">Blocked · $2.00</div>
+              <div>Testnet example · Only your passkey can raise the cap.</div>
             </div>
           </div>
             </div>
@@ -408,7 +414,7 @@ export function HomeLanding({
               triggerKey={scene}
               cols={10}
               rows={14}
-              tone="denim"
+              tone="light"
               className="rounded-[24px]"
             >
               <WalkthroughPhoneCard scene={scene} />
@@ -522,152 +528,152 @@ export function HomeLanding({
   );
 }
 
-/** Denim Blue Glass phone mockup displaying the active walkthrough scene (1, 2, or 3). */
+/** Miniature real-app screen displaying the active walkthrough scene (1, 2, or 3) using exact app colors and labels. */
 function WalkthroughPhoneCard({ scene }: { scene: 1 | 2 | 3 }) {
   return (
-    <div className="blue-glass-panel relative h-[515px] w-[296px] overflow-hidden rounded-[24px]">
-      {/* Scene 1 */}
-      <div className={`timeline-scene text-white ${scene === 1 ? "is-active" : ""}`}>
+    <div
+      className="relative h-[515px] w-[296px] overflow-hidden rounded-[24px] border bg-white shadow-[0_20px_48px_rgba(18,23,56,0.12)]"
+      style={{ borderColor: "var(--border)" }}
+    >
+      {/* Scene 1: Real welcome / passkey sign-up -> real wallet header */}
+      <div className={`timeline-scene text-[#121738] ${scene === 1 ? "is-active" : ""}`}>
         <div className="tap-cursor tap-signup" aria-hidden="true" />
         <div className="flex items-center justify-between text-[12px]">
-          <strong className="font-display text-[14px] text-white">
+          <strong className="font-display text-[14px] text-[#24367f]">
             {APP_CONFIG.name}
           </strong>
-          <span className="rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold">
-            Sign up
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d8dceb] bg-[#f3f5fa] px-2 py-0.5 text-[11px] font-medium text-[#565d7d]">
+            <span className="active-dot h-1.5 w-1.5" />
+            {APP_CONFIG.networkLabel}
           </span>
         </div>
-        <div className="pt-2">
-          <div className="font-display text-[20px] leading-tight font-bold">
-            Passkey smart wallet
+        <div className="pt-1">
+          <div className="font-display text-[19px] leading-tight font-bold text-[#121738]">
+            {APP_CONFIG.tagline}
           </div>
-          <div className="mt-1 text-[12px] text-[#d7dff4]">
-            No seed phrase · Sponsored Testnet deploy
-          </div>
-        </div>
-        <div className="rounded-full bg-[#f5b32e] py-2.5 text-center text-[13px] font-semibold text-[#121738]">
-          Create wallet with passkey
-        </div>
-        <div className="rounded-2xl border border-white/20 bg-white/10 p-3.5 text-center">
-          <div className="text-[12px] font-bold">Device passkey confirmed</div>
-          <div className="mt-0.5 text-[11px] text-[#d7dff4]">
-            Touch ID / Face ID verified
+          <div className="mt-1 text-[11px] text-[#565d7d]">
+            {APP_CONFIG.testnetDisclaimer}
           </div>
         </div>
-        <div className="mt-auto flex items-center justify-between rounded-xl border border-[#4fd1a5]/40 bg-[#4fd1a5]/15 px-3 py-2.5 text-[12px]">
-          <div className="flex items-center gap-2">
-            <span className="active-dot" />
-            <div>
-              <div className="font-semibold text-[#4fd1a5]">Wallet active</div>
-              <div className="tabular-nums text-[11px] text-white/90">
-                CA6FXC...IGTB · $0.00 fee
-              </div>
-            </div>
+        <div className="flex flex-col gap-2">
+          <div className="rounded-full bg-[#24367f] py-2.5 text-center text-[12px] font-semibold text-white">
+            Create wallet with passkey
           </div>
-          <span className="font-semibold text-[#4fd1a5]">Live</span>
+          <div className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] py-2 text-center text-[12px] font-semibold text-[#121738]">
+            Sign in
+          </div>
+        </div>
+        <div className="mt-auto rounded-[14px] border border-[#d8dceb] bg-[#f3f5fa] p-3 text-[12px]">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] text-[#565d7d]">Wallet balance</span>
+            <span className="tabular-nums inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#121738]">
+              <span className="active-dot h-1.5 w-1.5" />
+              CA6FXC...IGTB
+            </span>
+          </div>
+          <div className="font-display tabular-nums mt-1 text-[24px] font-semibold text-[#121738]">
+            $0.00 <span className="text-[12px] font-medium text-[#565d7d]">USDC</span>
+          </div>
+          <div className="mt-1 text-[11px] text-[#565d7d]">
+            Example preview · Tap Get test USDC to fund
+          </div>
         </div>
       </div>
 
-      {/* Scene 2 */}
-      <div className={`timeline-scene text-white ${scene === 2 ? "is-active" : ""}`}>
+      {/* Scene 2: Real AgentLimitSheet presets + PocketCard + AgentChat receipt */}
+      <div className={`timeline-scene text-[#121738] ${scene === 2 ? "is-active" : ""}`}>
         <div className="tap-cursor tap-pay" aria-hidden="true" />
         <div className="flex items-center justify-between text-[12px]">
-          <strong className="font-display text-[14px] text-white">
-            Daily limit
+          <strong className="font-display text-[14px] text-[#121738]">
+            Agent daily limit
           </strong>
-          <span className="tabular-nums rounded-full border border-[#f5b32e]/50 bg-[#f5b32e]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#f5b32e]">
-            $1.00 / 24h
-          </span>
+          <span className="text-[11px] text-[#565d7d]">x402 Testnet</span>
         </div>
         <div className="tabular-nums grid grid-cols-3 gap-2 text-center text-[12px] font-semibold">
-          <div className="rounded-lg border-2 border-[#f5b32e] bg-[#f5b32e]/25 py-2">
+          <div className="rounded-[10px] border border-[#f5b32e] bg-[#f5b32e]/20 py-2 text-[#121738]">
             $1
           </div>
-          <div className="rounded-lg border border-white/20 bg-white/10 py-2 text-white/85">
+          <div className="rounded-[10px] border border-[#d8dceb] bg-[#f3f5fa] py-2 text-[#565d7d]">
             $5
           </div>
-          <div className="rounded-lg border border-white/20 bg-white/10 py-2 text-white/85">
+          <div className="rounded-[10px] border border-[#d8dceb] bg-[#f3f5fa] py-2 text-[#565d7d]">
             $10
           </div>
         </div>
-        <div className="rounded-2xl border border-white/20 bg-white/10 p-3.5">
-          <div className="stitch-line mb-1.5 flex justify-between pt-2 text-[11px]">
-            <span className="text-[#e6ebf8]">Agent allowance</span>
+        <div className="pocket-shell rounded-[14px_14px_26px_26px] p-3.5">
+          <div className="stitch-line relative z-10 mb-1.5 flex justify-between pt-2 text-[11px]">
+            <span className="text-[#e6ebf8]">Daily limit (in the last 24 hours)</span>
             <strong className="tabular-nums text-[#f5b32e]">$1.00</strong>
           </div>
-          <div className="font-display tabular-nums text-[20px] font-semibold">
+          <div className="font-display tabular-nums relative z-10 text-[20px] font-semibold text-white">
             $0.75 left
           </div>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/20">
+          <div className="relative z-10 mt-2 h-1.5 overflow-hidden rounded-full bg-white/20">
             <div className="h-full w-3/4 rounded-full bg-white" />
           </div>
         </div>
-        <div className="rounded-xl border border-white/20 bg-white/10 p-2.5 text-[12px]">
-          <div className="mb-1 flex justify-between font-semibold">
+        <div className="rounded-xl border border-[#d8dceb] bg-white p-2.5 text-[12px]">
+          <div className="mb-1 flex justify-between font-semibold text-[#121738]">
             <span>Market brief</span>
             <span className="tabular-nums">$0.25</span>
           </div>
-          <div className="text-[11px] font-medium text-[#4fd1a5]">
-            402 received · Signed · Settled
+          <div className="text-[11px] font-medium text-[#0e7a5a]">
+            Price received · Signed · Settled · Data delivered
           </div>
         </div>
-        <div className="mt-auto flex items-center justify-between rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 text-[12px]">
-          <div>
-            <div className="font-semibold">Testnet hash verified</div>
-            <div className="tabular-nums text-[11px] text-[#d7dff4]">
-              8f4a...c21d
-            </div>
-          </div>
-          <span className="rounded-full bg-[#4fd1a5]/20 px-2 py-0.5 text-[11px] font-semibold text-[#4fd1a5]">
+        <div className="mt-auto flex items-center justify-between border-t border-[#d8dceb] pt-2.5 text-[11px]">
+          <span className="text-[#565d7d]">Example Testnet receipt</span>
+          <span className="rounded-full bg-[#e7f5f0] px-2 py-0.5 font-semibold text-[#0e7a5a]">
             Paid
           </span>
         </div>
       </div>
 
-      {/* Scene 3 */}
-      <div className={`timeline-scene text-white ${scene === 3 ? "is-active" : ""}`}>
+      {/* Scene 3: Real PocketCard overflow + AgentChat Limit increase requested card */}
+      <div className={`timeline-scene text-[#121738] ${scene === 3 ? "is-active" : ""}`}>
         <div className="tap-cursor tap-approve" aria-hidden="true" />
         <div className="flex items-center justify-between text-[12px]">
-          <strong>Owner approval</strong>
-          <span className="rounded-full bg-[#ff8a7a]/20 px-2 py-0.5 text-[11px] font-semibold text-[#ff8a7a]">
-            Blocked · 3221
+          <strong className="font-display text-[14px] text-[#121738]">Agent</strong>
+          <span className="rounded-full bg-[#fceceb] px-2 py-0.5 text-[11px] font-semibold text-[#be342a]">
+            Blocked
           </span>
         </div>
-        <div className="rounded-xl border-2 border-dashed border-[#f5b32e] bg-[#f5b32e]/15 p-2.5 text-[12px] font-semibold">
-          Premium report ($2.00) exceeds $0.70 left
+        <div className="rounded-xl border-2 border-dashed border-[#f5b32e] bg-[#f5b32e]/15 p-2.5 text-[11px] font-semibold text-[#121738]">
+          Premium report ($2.00) needs $1.30 more above your daily cap
         </div>
-        <div className="flex flex-col gap-2.5 rounded-[14px] border-2 border-[#f5b32e] bg-white/10 p-3">
-          <div className="text-[13px] font-bold">
-            Raise daily limit to $3.00?
+        <div className="flex flex-col gap-2.5 rounded-[14px] border-2 border-[#f5b32e] bg-white p-3">
+          <div className="text-[13px] font-bold text-[#121738]">
+            Limit increase requested
           </div>
-          <div className="tabular-nums grid grid-cols-3 gap-1.5 rounded-lg bg-white/10 p-2 text-[11px]">
+          <div className="tabular-nums grid grid-cols-3 gap-1.5 rounded-lg bg-[#f3f5fa] p-2 text-[11px]">
             <div>
-              <div className="text-[#d7dff4]">Now</div>
-              <strong>$1.00</strong>
+              <div className="text-[#565d7d]">Current</div>
+              <strong className="text-[#121738]">$1.00</strong>
             </div>
             <div>
-              <div className="text-[#d7dff4]">Spent</div>
-              <strong>$0.30</strong>
+              <div className="text-[#565d7d]">Spent (24h)</div>
+              <strong className="text-[#121738]">$0.30</strong>
             </div>
             <div>
-              <div className="text-[#d7dff4]">New</div>
-              <strong>$3.00</strong>
+              <div className="text-[#565d7d]">New limit</div>
+              <strong className="text-[#121738]">$3.00</strong>
             </div>
           </div>
-          <div className="rounded-full bg-[#f5b32e] py-2.5 text-center text-[12px] font-semibold text-[#121738]">
-            Approve with passkey
+          <div className="flex gap-1.5">
+            <div className="flex-1 rounded-full bg-[#f5b32e] py-2 text-center text-[11px] font-semibold text-[#121738]">
+              Approve with passkey
+            </div>
+            <div className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] px-3 py-2 text-center text-[11px] font-semibold text-[#121738]">
+              Decline
+            </div>
           </div>
         </div>
-        <div className="mt-auto flex items-center justify-between rounded-xl border border-[#4fd1a5]/40 bg-[#4fd1a5]/15 px-3 py-2.5 text-[12px]">
+        <div className="mt-auto flex items-center justify-between rounded-xl bg-[#e7f5f0] px-3 py-2.5 text-[12px] text-[#0e7a5a]">
           <div>
-            <div className="font-semibold text-[#4fd1a5]">
-              Limit raised to $3.00
-            </div>
-            <div className="text-[11px] text-white/90">
-              Agent retries &amp; settles $2.00
-            </div>
+            <div className="font-semibold">Limit raised to $3.00</div>
+            <div className="text-[11px]">Example preview · Testnet only</div>
           </div>
-          <span className="font-semibold text-[#4fd1a5]">Done</span>
+          <span className="font-semibold">Paid</span>
         </div>
       </div>
     </div>
