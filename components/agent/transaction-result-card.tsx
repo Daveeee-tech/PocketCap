@@ -164,7 +164,7 @@ export function TransactionResultCard({
                 type="button"
                 onClick={handleCopyHash}
                 aria-label="Copy transaction hash"
-                className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[#d8dceb] bg-[#f3f5fa] px-2.5 font-medium text-[#121738] transition-colors hover:border-[#24367f]"
+                className="btn-chip min-h-[34px] px-3 font-medium"
               >
                 {copiedHash ? (
                   <Check className="h-3.5 w-3.5 text-[#0e7a5a]" />
@@ -177,7 +177,7 @@ export function TransactionResultCard({
                 href={explorerTxUrl(hash)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[#d8dceb] bg-white px-2.5 font-medium text-[#24367f] transition-colors hover:border-[#24367f]"
+                className="btn-chip min-h-[34px] bg-white px-3 font-medium text-[#24367f]"
               >
                 <span>Explorer</span>
                 <ExternalLink className="h-3.5 w-3.5" />

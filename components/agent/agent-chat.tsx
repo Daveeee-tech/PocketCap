@@ -506,12 +506,7 @@ export function AgentChat({
             type="button"
             disabled={!sessionVerified || isLocked}
             onClick={() => setInput(s.prompt)}
-            className="min-h-[36px] rounded-full border px-3 text-[13px] transition-colors hover:border-[#24367f]"
-            style={{
-              borderColor: "var(--border)",
-              background: "var(--bg)",
-              color: "var(--text)",
-            }}
+            className="btn-chip min-h-[38px] px-3.5 text-[13px] font-medium"
           >
             {s.label}
           </button>

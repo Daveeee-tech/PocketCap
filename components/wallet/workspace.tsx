@@ -322,9 +322,9 @@ export function PocketCapWorkspace() {
                 key={item.key}
                 type="button"
                 onClick={() => setActiveTab(item.key)}
-                className="flex min-h-[44px] items-center gap-2.5 rounded-[10px] border px-3.5 text-left text-[15px] transition-all"
+                className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[10px] border px-3.5 text-left text-[15px] transition-all duration-150 hover:border-[#24367f]/40 hover:bg-[#24367f]/[0.08] hover:text-[#24367f] active:scale-[0.98]"
                 style={{
-                  background: active ? "var(--surface)" : "transparent",
+                  background: active ? "var(--surface)" : undefined,
                   borderColor: active ? "var(--border)" : "transparent",
                   color: active ? "var(--text)" : "var(--text-muted)",
                   fontWeight: active ? 600 : 500,
@@ -492,12 +492,9 @@ export function PocketCapWorkspace() {
                         key={key}
                         type="button"
                         onClick={() => setFilter(key)}
-                        className="min-h-[36px] rounded-full border px-3 text-[13px] font-medium capitalize transition-all"
-                        style={{
-                          background: active ? "var(--text)" : "var(--bg)",
-                          color: active ? "var(--surface)" : "var(--text-muted)",
-                          borderColor: active ? "var(--text)" : "var(--border)",
-                        }}
+                        className={`btn-chip min-h-[36px] px-3 text-[13px] font-medium capitalize ${
+                          active ? "btn-chip-active" : ""
+                        }`}
                       >
                         {key}
                       </button>

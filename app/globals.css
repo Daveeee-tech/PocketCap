@@ -109,12 +109,63 @@ h3,
   transition: background 180ms ease, color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 150ms ease;
 }
 .btn-glass:disabled {
-  opacity: 0.55;
+  opacity: 0.52;
   cursor: not-allowed;
   transform: none !important;
+  box-shadow: none !important;
 }
 .btn-glass:active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
+  transform: translateY(0.5px) scale(0.97);
+}
+
+/* Tactile chip / pill buttons (quick-buy suggestions, filters, hash actions, presets) */
+.btn-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+.btn-chip:hover:not(:disabled) {
+  background: rgba(36, 54, 127, 0.1);
+  border-color: #24367f;
+  color: #24367f;
+  transform: translateY(-1.5px);
+  box-shadow: 0 6px 14px rgba(36, 54, 127, 0.14);
+}
+.btn-chip:active:not(:disabled) {
+  transform: translateY(0.5px) scale(0.97);
+  box-shadow: 0 2px 6px rgba(36, 54, 127, 0.1);
+}
+.btn-chip:focus-visible {
+  outline: 2px solid #24367f;
+  outline-offset: 2px;
+}
+.btn-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+.btn-chip-active {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--surface);
+}
+.btn-chip-active:hover:not(:disabled) {
+  background: #24367f;
+  border-color: #24367f;
+  color: #ffffff;
 }
 
 .btn-glass-primary {

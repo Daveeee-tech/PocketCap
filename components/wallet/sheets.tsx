@@ -676,7 +676,7 @@ export function AgentLimitSheet({
                   key={preset}
                   type="button"
                   onClick={() => setSelectedUsdc(String(preset))}
-                  className="tabular-nums min-h-[44px] rounded-[10px] border text-[15px] font-semibold transition-colors"
+                  className="tabular-nums min-h-[44px] cursor-pointer rounded-[10px] border text-[15px] font-semibold transition-all duration-150 hover:-translate-y-0.5 hover:border-[#24367f] hover:bg-[#24367f]/10 hover:text-[#24367f] hover:shadow-[0_6px_14px_rgba(36,54,127,0.12)] active:translate-y-0 active:scale-[0.97]"
                   style={{
                     borderColor: active ? "#f5b32e" : "var(--border)",
                     background: active ? "rgba(245, 179, 46, 0.2)" : "var(--bg)",
