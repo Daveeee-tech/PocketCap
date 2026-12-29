@@ -96,19 +96,41 @@ export async function POST(request: Request) {
             { status: 401 },
           );
         }
-        // Enforce caller-wallet scoping: every address-based auth entry must belong to the signed-in wallet
-        const authorizedForCaller =
-          authEntries.length > 0 &&
-          authEntries.every((entry) => {
-            if (entry.credentials.type !== "sorobanCredentialsAddress") {
-              return false;
-            }
-            const addrStr = Address.fromScAddress(
-              entry.credentials.address.address,
-            ).toString();
-            return addrStr === session.walletAddress;
-          });
-        if (!authorizedForCaller) {
+        // Enforce caller-wallet scoping:
+        // 1. Every address-based auth entry must belong to the signed-in wallet.
+        // 2. The invoked contract must be the signed-in wallet, USDC, or the spending-limit policy.
+        const allowedTargets = new Set<string>([
+          session.walletAddress,
+          STELLAR_CONFIG.usdcContractId,
+          STELLAR_CONFIG.spendingLimitPolicyAddress,
+        ]);
+        const targetContract =
+          hostFunc.type === "hostFunctionTypeInvokeContract"
+            ? Address.fromScAddress(
+                hostFunc.invokeContract.contractAddress,
+              ).toString()
+            : "";
+
+        const addressAuths: string[] = [];
+        for (const entry of authEntries) {
+          if (entry.credentials.type === "sorobanCredentialsAddress") {
+            addressAuths.push(
+              Address.fromScAddress(
+                entry.credentials.address.address,
+              ).toString(),
+            );
+          }
+        }
+
+        const allAuthsMatchCaller = addressAuths.every(
+          (addr) => addr === session.walletAddress,
+        );
+        const hasCallerAuthOrTarget =
+          addressAuths.includes(session.walletAddress) ||
+          targetContract === session.walletAddress;
+        const targetAllowed = allowedTargets.has(targetContract);
+
+        if (!targetAllowed || !allAuthsMatchCaller || !hasCallerAuthOrTarget) {
           return NextResponse.json(
             {
               success: false,
