@@ -30,6 +30,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
+# local sqlite database
+/data
+
 # env files (NEVER commit secrets)
 .env
 .env.*

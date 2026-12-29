@@ -14,7 +14,12 @@ import {
 } from "lucide-react";
 import { APP_CONFIG, STELLAR_CONFIG, explorerContractUrl } from "@/lib/config";
 import { formatUsdDisplay } from "@/lib/stellar/amounts";
-import { formatRelativeTime, truncateMiddle } from "@/lib/stellar/format";
+import { truncateMiddle } from "@/lib/stellar/format";
+import type { TransactionRecord } from "@/lib/db/transactions";
+import {
+  TransactionsList,
+  type TransactionsFilter,
+} from "@/components/wallet/transactions-list";
 import {
   connectPasskeyWallet,
   createPasskeyWallet,
@@ -38,8 +43,7 @@ import {
 } from "@/components/wallet/sheets";
 import { AgentChat } from "@/components/agent/agent-chat";
 
-type TabKey = "wallet" | "agent" | "activity" | "settings";
-type ActivityFilter = "all" | "you" | "agent" | "blocked";
+type TabKey = "wallet" | "agent" | "transactions" | "settings";
 
 export function PocketCapWorkspace() {
   const [booting, setBooting] = useState(true);
@@ -52,11 +56,12 @@ export function PocketCapWorkspace() {
   const [sessionVerified, setSessionVerified] = useState(false);
 
   const [activeTab, setActiveTab] = useState<TabKey>("wallet");
-  const [filter, setFilter] = useState<ActivityFilter>("all");
+  const [filter, setFilter] = useState<TransactionsFilter>("all");
 
   const [balanceBaseUnits, setBalanceBaseUnits] = useState<bigint>(0n);
   const [allowance, setAllowance] = useState<AgentAllowanceStatus | null>(null);
   const [statusLoading, setStatusLoading] = useState(false);
+  const [savedTransactions, setSavedTransactions] = useState<TransactionRecord[]>([]);
   const [onChainActivity, setOnChainActivity] = useState<ActivityItem[]>([]);
   const [localActivity, setLocalActivity] = useState<ActivityItem[]>([]);
   const [pendingApproval, setPendingApproval] = useState<PendingApproval | null>(null);
@@ -78,13 +83,14 @@ export function PocketCapWorkspace() {
   const refreshWalletData = useCallback(async (address: string) => {
     setStatusLoading(true);
     try {
-      const [statusRes, histRes] = await Promise.all([
+      const [statusRes, histRes, txRes] = await Promise.all([
         fetch(`/api/wallet/status?address=${encodeURIComponent(address)}`, {
           cache: "no-store",
         }),
         fetch(`/api/wallet/history?address=${encodeURIComponent(address)}`, {
           cache: "no-store",
         }),
+        fetch("/api/wallet/transactions", { cache: "no-store" }),
       ]);
 
       if (statusRes.ok) {
@@ -106,6 +112,13 @@ export function PocketCapWorkspace() {
         const hData = (await histRes.json()) as { items?: ActivityItem[] };
         if (Array.isArray(hData.items)) {
           setOnChainActivity(hData.items);
+        }
+      }
+
+      if (txRes.ok) {
+        const tData = (await txRes.json()) as { items?: TransactionRecord[] };
+        if (Array.isArray(tData.items)) {
+          setSavedTransactions(tData.items);
         }
       }
     } catch {
@@ -200,6 +213,7 @@ export function PocketCapWorkspace() {
     if (res.ok) {
       setSessionVerified(true);
       showToast("Passkey session verified");
+      await refreshWalletData(walletAddress);
     } else {
       showToast(res.error);
     }
@@ -212,6 +226,7 @@ export function PocketCapWorkspace() {
     setSessionVerified(false);
     setBalanceBaseUnits(0n);
     setAllowance(null);
+    setSavedTransactions([]);
     setOnChainActivity([]);
     setLocalActivity([]);
     setPendingApproval(null);
@@ -238,29 +253,51 @@ export function PocketCapWorkspace() {
     });
   }, []);
 
-  // Merge local + on-chain activity deduplicated by txHash
-  const mergedActivity: ActivityItem[] = (() => {
+  // Merge permanent DB records + any older on-chain events + immediate local events, deduplicated by id/txHash (newest first)
+  const mergedTransactions: TransactionRecord[] = (() => {
+    const seenIds = new Set<string>();
     const seenHashes = new Set<string>();
-    const combined: ActivityItem[] = [];
-    for (const item of localActivity) {
+    const combined: TransactionRecord[] = [];
+
+    for (const rec of savedTransactions) {
+      seenIds.add(rec.id);
+      if (rec.txHash) seenHashes.add(rec.txHash);
+      combined.push(rec);
+    }
+
+    const pushFallback = (item: ActivityItem) => {
+      if (seenIds.has(item.id)) return;
+      if (item.txHash && seenHashes.has(item.txHash)) return;
+      seenIds.add(item.id);
       if (item.txHash) seenHashes.add(item.txHash);
-      combined.push(item);
-    }
-    for (const item of onChainActivity) {
-      if (item.txHash && seenHashes.has(item.txHash)) continue;
-      combined.push(item);
-    }
+      combined.push({
+        id: item.id,
+        walletAddress: walletAddress ?? "",
+        kind:
+          item.actor === "received"
+            ? "received"
+            : item.actor === "agent"
+              ? "agent_payment"
+              : "owner_send",
+        itemName: item.title,
+        amountBaseUnits: item.amountBaseUnits,
+        amountDisplay: formatUsdDisplay(BigInt(item.amountBaseUnits)),
+        status: item.status === "paid" ? "approved" : "blocked",
+        createdAt: item.timestamp,
+        reason: item.errorMessage ?? null,
+        txHash: item.txHash ?? null,
+        counterparty: item.counterparty,
+        errorCode: item.errorCode ?? null,
+      });
+    };
+
+    for (const item of localActivity) pushFallback(item);
+    for (const item of onChainActivity) pushFallback(item);
+
     return combined.sort(
-      (a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp),
+      (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
     );
   })();
-
-  const filteredActivity = mergedActivity.filter((item) => {
-    if (filter === "all") return true;
-    if (filter === "blocked") return item.status === "blocked";
-    if (filter === "agent") return item.actor === "agent";
-    return item.actor === "you" || item.actor === "received";
-  });
 
   if (booting) {
     return (
@@ -287,7 +324,7 @@ export function PocketCapWorkspace() {
   const navItems: Array<{ key: TabKey; label: string; icon: React.ReactNode }> = [
     { key: "wallet", label: "Wallet", icon: <Wallet className="h-4 w-4" /> },
     { key: "agent", label: "Agent", icon: <Bot className="h-4 w-4" /> },
-    { key: "activity", label: "Activity", icon: <Activity className="h-4 w-4" /> },
+    { key: "transactions", label: "Transactions", icon: <Activity className="h-4 w-4" /> },
     { key: "settings", label: "Settings", icon: <Settings className="h-4 w-4" /> },
   ];
 
@@ -403,10 +440,10 @@ export function PocketCapWorkspace() {
             </div>
           ) : (
             <>
-              {/* Balance header (hidden on mobile Activity tab so Activity opens right at the top) */}
+              {/* Balance header (hidden on mobile Transactions tab so Transactions opens right at the top) */}
               <div
                 className={`mb-5 flex flex-wrap items-start justify-between gap-4 ${
-                  activeTab === "activity" ? "hidden lg:flex" : "flex"
+                  activeTab === "transactions" ? "hidden lg:flex" : "flex"
                 }`}
               >
                 <div>
@@ -450,10 +487,10 @@ export function PocketCapWorkspace() {
                 </button>
               </div>
 
-              {/* Action row (hidden on mobile Activity tab) */}
+              {/* Action row (hidden on mobile Transactions tab) */}
               <div
                 className={`mb-6 flex flex-wrap gap-2.5 ${
-                  activeTab === "activity" ? "hidden lg:flex" : "flex"
+                  activeTab === "transactions" ? "hidden lg:flex" : "flex"
                 }`}
               >
                 <button
@@ -479,85 +516,20 @@ export function PocketCapWorkspace() {
                 </button>
               </div>
 
-              {/* Activity section */}
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display text-[18px] font-semibold">
-                  {activeTab === "activity" ? "Activity" : "Recent activity"}
-                </h2>
-                <div className="flex flex-wrap gap-1.5">
-                  {(["all", "you", "agent", "blocked"] as const).map((key) => {
-                    const active = filter === key;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setFilter(key)}
-                        className={`btn-chip min-h-[36px] px-3 text-[13px] font-medium capitalize ${
-                          active ? "btn-chip-active" : ""
-                        }`}
-                      >
-                        {key}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="border-t" style={{ borderColor: "var(--border)" }}>
-                {filteredActivity.length === 0 ? (
-                  <div className="py-10 text-center text-[14px]" style={{ color: "var(--text-muted)" }}>
-                    No transactions yet. Tap <strong>Get test USDC</strong> to fund your wallet.
-                  </div>
-                ) : (
-                  filteredActivity.map((row) => (
-                    <button
-                      key={row.id}
-                      type="button"
-                      onClick={() => setSelectedReceipt(row)}
-                      className="grid w-full grid-cols-[1fr_auto_auto] items-center gap-3 border-b px-1.5 py-3.5 text-left transition-colors hover:bg-[#24367f]/[0.04]"
-                      style={{ borderColor: "var(--border)" }}
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate text-[15px] font-semibold">
-                          {row.title}
-                        </div>
-                        <div className="truncate text-[13px]" style={{ color: "var(--text-muted)" }}>
-                          <span className="capitalize">{row.actor}</span> ·{" "}
-                          {formatRelativeTime(row.timestamp)}
-                          {row.txHash ? ` · ${truncateMiddle(row.txHash, 4, 4)}` : ""}
-                        </div>
-                      </div>
-                      <span
-                        className="rounded-full px-2.5 py-0.5 text-[13px] font-semibold"
-                        style={{
-                          background:
-                            row.status === "paid"
-                              ? "var(--paid-bg)"
-                              : "var(--stop-bg)",
-                          color:
-                            row.status === "paid" ? "var(--paid)" : "var(--stop)",
-                        }}
-                      >
-                        {row.status === "paid" ? "Paid" : "Blocked"}
-                      </span>
-                      <div
-                        className="tabular-nums min-w-[76px] text-right font-semibold"
-                        style={{
-                          color:
-                            row.actor === "received" ? "var(--paid)" : "var(--text)",
-                        }}
-                      >
-                        {row.actor === "received"
-                          ? "+"
-                          : row.status === "paid"
-                            ? "-"
-                            : ""}
-                        {formatUsdDisplay(BigInt(row.amountBaseUnits))}
-                      </div>
-                    </button>
-                  ))
-                )}
-              </div>
+              {/* Persistent Transactions section */}
+              <TransactionsList
+                items={mergedTransactions}
+                filter={filter}
+                onFilterChange={setFilter}
+                loading={statusLoading}
+                sessionVerified={sessionVerified}
+                onVerifySession={handleVerifySession}
+                title={
+                  activeTab === "transactions"
+                    ? "Transactions"
+                    : "Recent transactions"
+                }
+              />
             </>
           )}
         </section>
@@ -640,6 +612,7 @@ export function PocketCapWorkspace() {
         onOpenChange={setSendOpen}
         balanceBaseUnits={balanceBaseUnits}
         onSent={(recipient, amountBaseUnits, hash) => {
+          const amountDisplay = formatUsdDisplay(BigInt(amountBaseUnits));
           appendLocalActivity({
             id: hash,
             timestamp: new Date().toISOString(),
@@ -650,7 +623,21 @@ export function PocketCapWorkspace() {
             amountBaseUnits,
             txHash: hash,
           });
-          showToast(`Sent ${formatUsdDisplay(BigInt(amountBaseUnits))}`);
+          void fetch("/api/wallet/transactions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: hash,
+              kind: "owner_send",
+              itemName: "Sent USDC",
+              amountBaseUnits,
+              amountDisplay,
+              status: "approved",
+              txHash: hash,
+              counterparty: recipient,
+            }),
+          }).catch(() => {});
+          showToast(`Sent ${amountDisplay}`);
           void refreshWalletData(walletAddress);
         }}
       />

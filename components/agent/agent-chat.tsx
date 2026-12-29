@@ -115,34 +115,35 @@ export function AgentChat({
       }
     }
 
-    if (newlyCompleted) {
-      flashedToolCalls.current.add(newlyCompleted.callId);
-      activePaymentCallIdRef.current = null;
-      clearOverlayTimers();
-      const outcome = classifyBuyServiceOutcome(newlyCompleted.output);
-      const priceText = newlyCompleted.output.priceDisplay
-        ? `${newlyCompleted.output.serviceName ?? "Payment"} · ${newlyCompleted.output.priceDisplay}`
-        : undefined;
-      setOverlay({
-        phase: outcome,
-        sublabel:
-          outcome === "approved"
-            ? priceText
-              ? `${priceText} confirmed on Stellar Testnet.`
-              : undefined
-            : outcome === "blocked"
-              ? newlyCompleted.output.errorCode === 3221
-                ? "This would go over your daily limit."
-                : newlyCompleted.output.errorExplanation
-              : newlyCompleted.output.message ||
-                newlyCompleted.output.reason ||
-                "The payment could not be completed.",
-      });
-      flashTimerRef.current = setTimeout(() => {
-        setOverlay({ phase: "idle" });
-      }, RESULT_FLASH_MS);
-      return;
-    }
+      if (newlyCompleted) {
+        flashedToolCalls.current.add(newlyCompleted.callId);
+        activePaymentCallIdRef.current = null;
+        clearOverlayTimers();
+        const outcome = classifyBuyServiceOutcome(newlyCompleted.output);
+        onRefreshWallet();
+        const priceText = newlyCompleted.output.priceDisplay
+          ? `${newlyCompleted.output.serviceName ?? "Payment"} · ${newlyCompleted.output.priceDisplay}`
+          : undefined;
+        setOverlay({
+          phase: outcome,
+          sublabel:
+            outcome === "approved"
+              ? priceText
+                ? `${priceText} confirmed on Stellar Testnet.`
+                : undefined
+              : outcome === "blocked"
+                ? newlyCompleted.output.errorCode === 3221
+                  ? "This would go over your daily limit."
+                  : newlyCompleted.output.errorExplanation
+                : newlyCompleted.output.message ||
+                  newlyCompleted.output.reason ||
+                  "The payment could not be completed.",
+        });
+        flashTimerRef.current = setTimeout(() => {
+          setOverlay({ phase: "idle" });
+        }, RESULT_FLASH_MS);
+        return;
+      }
 
     if (inFlightCallId && activePaymentCallIdRef.current !== inFlightCallId) {
       activePaymentCallIdRef.current = inFlightCallId;
@@ -159,25 +160,43 @@ export function AgentChat({
         });
       }, PAYMENT_TIMEOUT_MS);
     }
-  }, [messages]);
+  }, [messages, onRefreshWallet]);
 
-  // If a network/chat error happens while a payment spinner is active, flash "Something went wrong"
+  // If a network/chat error happens while a payment spinner is active, flash "Something went wrong" and log it
   useEffect(() => {
     if (!error) return;
     if (activePaymentCallIdRef.current || overlay.phase === "loading") {
+      const failedId =
+        activePaymentCallIdRef.current || `netfail_${Date.now()}`;
       activePaymentCallIdRef.current = null;
       clearOverlayTimers();
+      const reason =
+        error.message ||
+        "Network error during payment. Check your wallet activity before retrying.";
       setOverlay({
         phase: "failed",
-        sublabel:
-          error.message ||
-          "Network error during payment. Check your wallet activity before retrying.",
+        sublabel: reason,
       });
+      void fetch("/api/wallet/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: failedId,
+          kind: "agent_payment",
+          itemName: "Agent payment",
+          amountBaseUnits: "0",
+          amountDisplay: "$0.00",
+          status: "failed",
+          reason,
+        }),
+      })
+        .then(() => onRefreshWallet())
+        .catch(() => {});
       flashTimerRef.current = setTimeout(() => {
         setOverlay({ phase: "idle" });
       }, RESULT_FLASH_MS);
     }
-  }, [error, overlay.phase]);
+  }, [error, overlay.phase, onRefreshWallet]);
 
   // Observe completed tool parts to sync activity log, refresh balance, and surface pending approvals
   useEffect(() => {
@@ -280,8 +299,32 @@ export function AgentChat({
       }
       setResolvedApprovals((prev) => ({ ...prev, [approval.id]: "approved" }));
       onPendingApprovalChange(null);
+      const currentLimitDisp = formatUsdDisplay(
+        BigInt(approval.currentLimitBaseUnits),
+      );
+      const newLimitDisp = formatUsdDisplay(
+        BigInt(approval.proposedLimitBaseUnits),
+      );
+      // Persist the owner's passkey approval decision & on-chain tx hash
+      await fetch("/api/wallet/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: approval.id,
+          kind: "limit_increase",
+          itemName: `Limit increase (${approval.serviceName})`,
+          amountBaseUnits: approval.proposedLimitBaseUnits,
+          amountDisplay: newLimitDisp,
+          status: "approved",
+          createdAt: approval.createdAt,
+          reason: `Approved by owner with passkey (${currentLimitDisp} → ${newLimitDisp}).`,
+          txHash: res.hash,
+          limitDecision: "approved",
+          previousLimitDisplay: currentLimitDisp,
+          proposedLimitDisplay: newLimitDisp,
+        }),
+      }).catch(() => {});
       onRefreshWallet();
-      const newLimitDisp = formatUsdDisplay(BigInt(approval.proposedLimitBaseUnits));
       void sendMessage({
         text: `Limit raised to ${newLimitDisp} (tx ${res.hash}). Please retry buying ${approval.serviceName} (${approval.serviceId}).`,
       });
@@ -293,6 +336,31 @@ export function AgentChat({
   const handleDecline = (approval: PendingApproval) => {
     setResolvedApprovals((prev) => ({ ...prev, [approval.id]: "declined" }));
     onPendingApprovalChange(null);
+    const currentLimitDisp = formatUsdDisplay(
+      BigInt(approval.currentLimitBaseUnits),
+    );
+    const proposedLimitDisp = formatUsdDisplay(
+      BigInt(approval.proposedLimitBaseUnits),
+    );
+    void fetch("/api/wallet/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: approval.id,
+        kind: "limit_increase",
+        itemName: `Limit increase (${approval.serviceName})`,
+        amountBaseUnits: approval.proposedLimitBaseUnits,
+        amountDisplay: proposedLimitDisp,
+        status: "blocked",
+        createdAt: approval.createdAt,
+        reason: `Declined by owner — daily limit stayed at ${currentLimitDisp}.`,
+        limitDecision: "declined",
+        previousLimitDisplay: currentLimitDisp,
+        proposedLimitDisplay: proposedLimitDisp,
+      }),
+    })
+      .then(() => onRefreshWallet())
+      .catch(() => {});
   };
 
   return (

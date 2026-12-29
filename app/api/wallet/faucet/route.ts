@@ -16,6 +16,7 @@ import { formatUsdDisplay } from "@/lib/stellar/amounts";
 import { isStellarContractAddress } from "@/lib/stellar/format";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { readSessionFromRequest } from "@/lib/wallet/session";
+import { saveTransactionRecord } from "@/lib/db/transactions";
 
 export const runtime = "nodejs";
 
@@ -125,11 +126,24 @@ export async function POST(request: Request) {
     for (let i = 0; i < 20; i++) {
       const check = await server.getTransaction(sendRes.hash);
       if (check.status === "SUCCESS") {
+        const amountDisplay = formatUsdDisplay(FAUCET_AMOUNT_BASE_UNITS);
+        await saveTransactionRecord({
+          id: sendRes.hash,
+          walletAddress: address,
+          kind: "received",
+          itemName: "Testnet USDC faucet",
+          amountBaseUnits: FAUCET_AMOUNT_BASE_UNITS.toString(),
+          amountDisplay,
+          status: "approved",
+          createdAt: new Date().toISOString(),
+          txHash: sendRes.hash,
+          counterparty: treasuryKp.publicKey(),
+        }).catch(() => {});
         return NextResponse.json({
           success: true,
           hash: sendRes.hash,
           amountBaseUnits: FAUCET_AMOUNT_BASE_UNITS.toString(),
-          amountDisplay: formatUsdDisplay(FAUCET_AMOUNT_BASE_UNITS),
+          amountDisplay,
         });
       }
       if (check.status === "FAILED") {

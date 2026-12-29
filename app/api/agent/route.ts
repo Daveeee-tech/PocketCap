@@ -26,6 +26,7 @@ import { readSessionFromRequest } from "@/lib/wallet/session";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { buildAndSignSmartAccountX402Payment } from "@/lib/x402/client-signer";
 import { buildPaymentRequirementsForService } from "@/lib/x402/services";
+import { saveTransactionRecord } from "@/lib/db/transactions";
 import type { ServiceId } from "@/lib/config";
 
 export const runtime = "nodejs";
@@ -171,11 +172,54 @@ export async function POST(request: Request) {
 
           // 1. Call service -> receive real HTTP 402 payment requirements
           const serviceUrl = `${origin.replace(/\/$/, "")}${service.path}`;
-          const initialRes = await fetch(serviceUrl, { cache: "no-store" });
-          if (initialRes.status !== 402) {
+          const defaultPriceUnits = parseUsdcToBaseUnits(
+            getServicePriceUsdc(service),
+          ).toString();
+          const defaultPriceDisplay = formatUsdDisplay(BigInt(defaultPriceUnits));
+          let initialRes: Response;
+          try {
+            initialRes = await fetch(serviceUrl, { cache: "no-store" });
+          } catch (fetchErr) {
+            const msg =
+              fetchErr instanceof Error
+                ? fetchErr.message
+                : "Could not reach paid service.";
+            await saveTransactionRecord({
+              id: `fail_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              walletAddress,
+              kind: "agent_payment",
+              itemName: service.name,
+              amountBaseUnits: defaultPriceUnits,
+              amountDisplay: defaultPriceDisplay,
+              status: "failed",
+              createdAt: new Date().toISOString(),
+              reason: msg,
+            }).catch(() => {});
             return {
               status: "error" as const,
-              message: `Expected HTTP 402 from ${service.name}, got HTTP ${initialRes.status}.`,
+              serviceName: service.name,
+              priceDisplay: defaultPriceDisplay,
+              message: msg,
+            };
+          }
+          if (initialRes.status !== 402) {
+            const msg = `Expected HTTP 402 from ${service.name}, got HTTP ${initialRes.status}.`;
+            await saveTransactionRecord({
+              id: `fail_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              walletAddress,
+              kind: "agent_payment",
+              itemName: service.name,
+              amountBaseUnits: defaultPriceUnits,
+              amountDisplay: defaultPriceDisplay,
+              status: "failed",
+              createdAt: new Date().toISOString(),
+              reason: msg,
+            }).catch(() => {});
+            return {
+              status: "error" as const,
+              serviceName: service.name,
+              priceDisplay: defaultPriceDisplay,
+              message: msg,
             };
           }
           const paymentRequiredJson = (await initialRes.json()) as {
@@ -210,9 +254,24 @@ export async function POST(request: Request) {
             merchant,
           );
           if (!allowlistCheck.ok) {
+            const reason =
+              allowlistCheck.reason ?? "Failed allowlist verification.";
+            await saveTransactionRecord({
+              id: `fail_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              walletAddress,
+              kind: "agent_payment",
+              itemName: service.name,
+              amountBaseUnits: requirements.amount,
+              amountDisplay: formatUsdDisplay(BigInt(requirements.amount)),
+              status: "failed",
+              createdAt: new Date().toISOString(),
+              reason,
+            }).catch(() => {});
             return {
               status: "rejected" as const,
-              reason: allowlistCheck.reason ?? "Failed allowlist verification.",
+              serviceName: service.name,
+              priceDisplay: formatUsdDisplay(BigInt(requirements.amount)),
+              reason,
             };
           }
 
@@ -221,15 +280,30 @@ export async function POST(request: Request) {
             rpcServer,
           );
           if (!allowance.enabled || allowance.ruleId === null) {
+            const priceDisplay = formatUsdDisplay(BigInt(requirements.amount));
+            const reason =
+              "No active agent key and daily limit rule is set on this wallet yet.";
+            await saveTransactionRecord({
+              id: `blk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              walletAddress,
+              kind: "agent_payment",
+              itemName: service.name,
+              amountBaseUnits: requirements.amount,
+              amountDisplay: priceDisplay,
+              status: "blocked",
+              createdAt: new Date().toISOString(),
+              reason,
+              counterparty: merchant,
+            }).catch(() => {});
             return {
               status: "blocked" as const,
               serviceId: service.id,
               serviceName: service.name,
-              priceDisplay: formatUsdDisplay(BigInt(requirements.amount)),
+              priceBaseUnits: requirements.amount,
+              priceDisplay,
               errorCode: null,
               errorTitle: "Agent key not active",
-              errorExplanation:
-                "No active agent key and daily limit rule is set on this wallet yet.",
+              errorExplanation: reason,
               transactionHash: null,
             };
           }
@@ -247,12 +321,29 @@ export async function POST(request: Request) {
           });
 
           if (!signed.ok) {
+            const priceDisplay = formatUsdDisplay(BigInt(requirements.amount));
+            await saveTransactionRecord({
+              id: `blk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              walletAddress,
+              kind: "agent_payment",
+              itemName: service.name,
+              amountBaseUnits: requirements.amount,
+              amountDisplay: priceDisplay,
+              status: "blocked",
+              createdAt: new Date().toISOString(),
+              reason:
+                signed.decodedError.code === 3221
+                  ? "This would go over your daily limit."
+                  : signed.decodedError.explanation,
+              errorCode: signed.decodedError.code,
+              counterparty: merchant,
+            }).catch(() => {});
             return {
               status: "blocked" as const,
               serviceId: service.id,
               serviceName: service.name,
               priceBaseUnits: requirements.amount,
-              priceDisplay: formatUsdDisplay(BigInt(requirements.amount)),
+              priceDisplay,
               dailyLimitDisplay: formatUsdDisplay(BigInt(allowance.limitBaseUnits)),
               spentLast24hBaseUnits: allowance.spentInWindowBaseUnits,
               spentLast24hDisplay: formatUsdDisplay(
@@ -292,20 +383,49 @@ export async function POST(request: Request) {
           };
 
           if (!paidRes.ok || !paidJson.payment?.transactionHash) {
+            const priceDisplay = formatUsdDisplay(BigInt(requirements.amount));
+            const reason =
+              paidJson.detail ??
+              paidJson.reason ??
+              "Facilitator could not settle this payment.";
+            await saveTransactionRecord({
+              id: `fail_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              walletAddress,
+              kind: "agent_payment",
+              itemName: service.name,
+              amountBaseUnits: requirements.amount,
+              amountDisplay: priceDisplay,
+              status: "failed",
+              createdAt: new Date().toISOString(),
+              reason,
+              counterparty: merchant,
+            }).catch(() => {});
             return {
-              status: "blocked" as const,
+              status: "error" as const,
               serviceId: service.id,
               serviceName: service.name,
-              priceDisplay: formatUsdDisplay(BigInt(requirements.amount)),
+              priceBaseUnits: requirements.amount,
+              priceDisplay,
               errorCode: null,
-              errorTitle: paidJson.error ?? "Settlement rejected",
-              errorExplanation:
-                paidJson.detail ??
-                paidJson.reason ??
-                "Facilitator could not settle this payment.",
+              errorTitle: paidJson.error ?? "Settlement failed",
+              message: reason,
               transactionHash: null,
             };
           }
+
+          const paidPriceDisplay = formatUsdDisplay(BigInt(requirements.amount));
+          await saveTransactionRecord({
+            id: paidJson.payment.transactionHash,
+            walletAddress,
+            kind: "agent_payment",
+            itemName: service.name,
+            amountBaseUnits: requirements.amount,
+            amountDisplay: paidPriceDisplay,
+            status: "approved",
+            createdAt: new Date().toISOString(),
+            txHash: paidJson.payment.transactionHash,
+            counterparty: merchant,
+          }).catch(() => {});
 
           return {
             status: "paid" as const,
@@ -313,7 +433,7 @@ export async function POST(request: Request) {
             serviceName: service.name,
             sampleDataLabel: service.sampleDataLabel,
             priceBaseUnits: requirements.amount,
-            priceDisplay: formatUsdDisplay(BigInt(requirements.amount)),
+            priceDisplay: paidPriceDisplay,
             transactionHash: paidJson.payment.transactionHash,
             steps: ["price_received", "signed", "settled", "data_delivered"],
             data: paidJson.data,
@@ -363,24 +483,42 @@ export async function POST(request: Request) {
           const proposedLimit =
             requestedLimit < minimumRequired ? minimumRequired : requestedLimit;
 
+          const approvalId = `appr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          const approvalObj = {
+            id: approvalId,
+            serviceId: service?.id ?? "custom",
+            serviceName: service?.name ?? "Requested purchase",
+            priceBaseUnits: priceUnits.toString(),
+            priceDisplay: formatUsdDisplay(priceUnits),
+            currentLimitBaseUnits: currentLimit.toString(),
+            currentLimitDisplay: formatUsdDisplay(currentLimit),
+            spentInWindowBaseUnits: spentInWindow.toString(),
+            spentInWindowDisplay: formatUsdDisplay(spentInWindow),
+            proposedLimitBaseUnits: proposedLimit.toString(),
+            proposedLimitDisplay: formatUsdDisplay(proposedLimit),
+            reason,
+            ruleId: allowance.ruleId,
+            createdAt: new Date().toISOString(),
+          };
+
+          await saveTransactionRecord({
+            id: approvalId,
+            walletAddress,
+            kind: "limit_increase",
+            itemName: `Limit increase (${approvalObj.serviceName})`,
+            amountBaseUnits: proposedLimit.toString(),
+            amountDisplay: approvalObj.proposedLimitDisplay,
+            status: "blocked",
+            createdAt: approvalObj.createdAt,
+            reason,
+            limitDecision: "pending",
+            previousLimitDisplay: approvalObj.currentLimitDisplay,
+            proposedLimitDisplay: approvalObj.proposedLimitDisplay,
+          }).catch(() => {});
+
           return {
             status: "approval_required" as const,
-            approval: {
-              id: `appr_${Date.now()}`,
-              serviceId: service?.id ?? "custom",
-              serviceName: service?.name ?? "Requested purchase",
-              priceBaseUnits: priceUnits.toString(),
-              priceDisplay: formatUsdDisplay(priceUnits),
-              currentLimitBaseUnits: currentLimit.toString(),
-              currentLimitDisplay: formatUsdDisplay(currentLimit),
-              spentInWindowBaseUnits: spentInWindow.toString(),
-              spentInWindowDisplay: formatUsdDisplay(spentInWindow),
-              proposedLimitBaseUnits: proposedLimit.toString(),
-              proposedLimitDisplay: formatUsdDisplay(proposedLimit),
-              reason,
-              ruleId: allowance.ruleId,
-              createdAt: new Date().toISOString(),
-            },
+            approval: approvalObj,
           };
         },
       }),
