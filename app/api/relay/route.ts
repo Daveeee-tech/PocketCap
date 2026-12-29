@@ -59,10 +59,15 @@ export async function POST(request: Request) {
       if (isCreate) {
         // Verify wallet creation uses our approved v0.8.0 smart account WASM hash
         const exec = hostFunc.createContractV2.executable;
-        const hashHex =
+        const rawHash =
           exec.type === "contractExecutableWasm"
-            ? Buffer.from(exec.wasmHash as unknown as Uint8Array).toString("hex").toLowerCase()
-            : "";
+            ? typeof (exec.wasmHash as { toBytes?: () => Uint8Array }).toBytes === "function"
+              ? (exec.wasmHash as { toBytes: () => Uint8Array }).toBytes()
+              : (exec.wasmHash as unknown as Uint8Array)
+            : null;
+        const hashHex = rawHash
+          ? Buffer.from(rawHash).toString("hex").toLowerCase()
+          : "";
         if (hashHex !== STELLAR_CONFIG.accountWasmHash.toLowerCase()) {
           return NextResponse.json(
             {

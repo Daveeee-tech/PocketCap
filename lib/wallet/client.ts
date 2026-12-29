@@ -160,6 +160,16 @@ export async function createPasskeyWallet(): Promise<{
     autoSubmit: true,
   });
 
+  if (created.submitResult && !created.submitResult.success) {
+    const errMsg =
+      created.submitResult.error instanceof Error
+        ? created.submitResult.error.message
+        : typeof created.submitResult.error === "string"
+          ? created.submitResult.error
+          : "Smart account deployment failed on Stellar Testnet. Please try again.";
+    throw new Error(errMsg);
+  }
+
   // Immediately verify session cookie so relay + agent routes are authorized
   const session = await establishVerifiedSession(
     created.contractId,
