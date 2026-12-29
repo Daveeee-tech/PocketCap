@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import {
   buildSessionCookieHeader,
   createSessionToken,
+  isHttpsRequest,
   verifyChallengeToken,
 } from "@/lib/wallet/session";
 import { getDefaultRulePasskeySigners } from "@/lib/wallet/allowance";
@@ -84,6 +85,33 @@ export async function POST(request: Request) {
       );
     }
 
+    // Validate WebAuthn origin matches this site (prevents cross-origin assertion replay)
+    const allowedOrigins = new Set<string>();
+    const reqOrigin = request.headers.get("origin")?.trim();
+    if (reqOrigin) allowedOrigins.add(reqOrigin);
+    try {
+      allowedOrigins.add(new URL(request.url).origin);
+    } catch {
+      // ignore malformed URL
+    }
+    const configuredUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+    if (configuredUrl) {
+      try {
+        allowedOrigins.add(new URL(configuredUrl).origin);
+      } catch {
+        // ignore malformed env
+      }
+    }
+    if (
+      !clientData.origin ||
+      (allowedOrigins.size > 0 && !allowedOrigins.has(clientData.origin))
+    ) {
+      return NextResponse.json(
+        { error: "Passkey origin mismatch. Sign in directly on PocketCap." },
+        { status: 401 },
+      );
+    }
+
     // Verify passkey against the public key actually registered on the wallet's Default rule on-chain
     const server = createRpcServer();
     let passkeys = await getDefaultRulePasskeySigners(
@@ -149,7 +177,10 @@ export async function POST(request: Request) {
       authenticated: true,
       walletAddress: challenge.walletAddress,
     });
-    res.headers.set("Set-Cookie", buildSessionCookieHeader(token));
+    res.headers.set(
+      "Set-Cookie",
+      buildSessionCookieHeader(token, isHttpsRequest(request)),
+    );
     return res;
   } catch (error) {
     return NextResponse.json(

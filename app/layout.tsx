@@ -20,7 +20,20 @@ const instrumentSans = Instrument_Sans({
 export const metadata: Metadata = {
   title: `${APP_CONFIG.name} — ${APP_CONFIG.tagline}`,
   description:
-    "A Stellar Testnet smart wallet with an AI agent allowance enforced on-chain.",
+    "A Stellar Testnet passkey smart wallet with a hard 24-hour USDC spending limit for AI agents and passkey owner approvals.",
+  openGraph: {
+    title: `${APP_CONFIG.name} — ${APP_CONFIG.tagline}`,
+    description:
+      "Give your AI agent a rolling 24-hour USDC allowance enforced on-chain on Stellar Testnet, with passkey approvals for over-limit requests.",
+    siteName: APP_CONFIG.name,
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${APP_CONFIG.name} — ${APP_CONFIG.tagline}`,
+    description:
+      "Passkey smart wallet on Stellar Testnet with on-chain USDC spending limits for AI agents.",
+  },
 };
 
 export default function RootLayout({

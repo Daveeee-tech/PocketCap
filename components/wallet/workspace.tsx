@@ -98,6 +98,8 @@ export function PocketCapWorkspace() {
         if (sData.allowance) {
           setAllowance(sData.allowance);
         }
+      } else {
+        showToast("Could not refresh wallet balance from Stellar Testnet.");
       }
 
       if (histRes.ok) {
@@ -106,10 +108,12 @@ export function PocketCapWorkspace() {
           setOnChainActivity(hData.items);
         }
       }
+    } catch {
+      showToast("Network error while refreshing Stellar Testnet status.");
     } finally {
       setStatusLoading(false);
     }
-  }, []);
+  }, [showToast]);
 
   // Silent restore on initial mount (W1: reload keeps same address)
   useEffect(() => {
@@ -216,9 +220,13 @@ export function PocketCapWorkspace() {
 
   const handleCopyAddress = async () => {
     if (!walletAddress) return;
-    await navigator.clipboard.writeText(walletAddress);
-    setCopiedAddr(true);
-    setTimeout(() => setCopiedAddr(false), 1400);
+    try {
+      await navigator.clipboard.writeText(walletAddress);
+      setCopiedAddr(true);
+      setTimeout(() => setCopiedAddr(false), 1400);
+    } catch {
+      showToast("Could not copy address to clipboard.");
+    }
   };
 
   const appendLocalActivity = useCallback((item: ActivityItem) => {

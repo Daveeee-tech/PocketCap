@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  Address,
   BASE_FEE,
   Keypair,
   Operation,
@@ -72,8 +73,13 @@ export async function POST(request: Request) {
             { status: 403 },
           );
         }
-      } else {
-        // Require a valid session cookie for non-deployment smart-account calls
+      }
+
+      const authEntries = body.auth.map((entryB64) =>
+        xdr.SorobanAuthorizationEntry.fromXDR(entryB64, "base64"),
+      );
+
+      if (!isCreate) {
         const session = readSessionFromRequest(request);
         if (!session) {
           return NextResponse.json(
@@ -85,11 +91,30 @@ export async function POST(request: Request) {
             { status: 401 },
           );
         }
+        // Enforce caller-wallet scoping: every address-based auth entry must belong to the signed-in wallet
+        const authorizedForCaller =
+          authEntries.length > 0 &&
+          authEntries.every((entry) => {
+            if (entry.credentials.type !== "sorobanCredentialsAddress") {
+              return false;
+            }
+            const addrStr = Address.fromScAddress(
+              entry.credentials.address.address,
+            ).toString();
+            return addrStr === session.walletAddress;
+          });
+        if (!authorizedForCaller) {
+          return NextResponse.json(
+            {
+              success: false,
+              errorCode: "UNAUTHORIZED",
+              message:
+                "Relay only sponsors smart-account calls authorized by your signed-in wallet.",
+            },
+            { status: 403 },
+          );
+        }
       }
-
-      const authEntries = body.auth.map((entryB64) =>
-        xdr.SorobanAuthorizationEntry.fromXDR(entryB64, "base64"),
-      );
       const relayAccount = await server.getAccount(relayKp.publicKey());
       const draft = new TransactionBuilder(relayAccount, {
         fee: BASE_FEE,
@@ -137,6 +162,36 @@ export async function POST(request: Request) {
         return NextResponse.json(
           { success: false, errorCode: "INVALID_XDR", message: "Expected an inner transaction." },
           { status: 400 },
+        );
+      }
+      // Enforce caller-wallet scoping on fee-bump transactions too
+      const ops = inner.operations;
+      const validCallerOps =
+        ops.length > 0 &&
+        ops.every((op) => {
+          if (op.type !== "invokeHostFunction" || !("auth" in op) || !Array.isArray(op.auth)) {
+            return false;
+          }
+          if (op.auth.length === 0) return false;
+          return op.auth.every((entry) => {
+            if (entry.credentials.type !== "sorobanCredentialsAddress") {
+              return false;
+            }
+            const addrStr = Address.fromScAddress(
+              entry.credentials.address.address,
+            ).toString();
+            return addrStr === session.walletAddress;
+          });
+        });
+      if (!validCallerOps) {
+        return NextResponse.json(
+          {
+            success: false,
+            errorCode: "UNAUTHORIZED",
+            message:
+              "Relay only sponsors fee-bumps authorized by your signed-in wallet.",
+          },
+          { status: 403 },
         );
       }
       const feeBump = TransactionBuilder.buildFeeBumpTransaction(

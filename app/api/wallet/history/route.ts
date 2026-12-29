@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { Address, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Address, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { STELLAR_CONFIG } from "@/lib/config";
+import { getMerchantPublicKey } from "@/lib/stellar/env";
 import { createRpcServer } from "@/lib/stellar/rpc";
 import { isStellarContractAddress } from "@/lib/stellar/format";
 import type { ActivityItem } from "@/lib/wallet/types";
@@ -61,6 +62,12 @@ export async function GET(request: Request) {
 
     const items: ActivityItem[] = [];
     const seen = new Set<string>();
+    let merchantAddress = "";
+    try {
+      merchantAddress = getMerchantPublicKey();
+    } catch {
+      merchantAddress = "";
+    }
 
     const pushEvent = (
       ev: {
@@ -82,13 +89,27 @@ export async function GET(request: Request) {
         typeof rawAmount === "bigint"
           ? rawAmount.toString()
           : String(rawAmount ?? "0");
+      const isAgentPayment =
+        direction === "out" &&
+        Boolean(merchantAddress) &&
+        toAddr === merchantAddress;
 
       items.push({
         id: ev.id,
         timestamp: ev.ledgerClosedAt,
-        actor: direction === "in" ? "received" : "you",
+        actor:
+          direction === "in"
+            ? "received"
+            : isAgentPayment
+              ? "agent"
+              : "you",
         status: "paid",
-        title: direction === "in" ? "Received USDC" : "USDC transfer",
+        title:
+          direction === "in"
+            ? "Received USDC"
+            : isAgentPayment
+              ? "Agent x402 payment"
+              : "USDC transfer",
         counterparty: direction === "in" ? fromAddr : toAddr,
         amountBaseUnits: amount,
         txHash: ev.txHash,
@@ -117,6 +138,3 @@ export async function GET(request: Request) {
     );
   }
 }
-
-// Re-exported for unit checks / future filtering
-void nativeToScVal;

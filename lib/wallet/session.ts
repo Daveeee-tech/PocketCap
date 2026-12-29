@@ -52,8 +52,18 @@ export function verifySessionToken(token: string | undefined): SessionPayload | 
   }
 }
 
-export function buildSessionCookieHeader(token: string): string {
-  const isProd = process.env.NODE_ENV === "production";
+export function isHttpsRequest(request: Request): boolean {
+  const forwarded = request.headers.get("x-forwarded-proto");
+  if (forwarded) {
+    return forwarded.split(",")[0]?.trim() === "https";
+  }
+  return request.url.startsWith("https://");
+}
+
+export function buildSessionCookieHeader(
+  token: string,
+  isHttps = process.env.NODE_ENV === "production",
+): string {
   const parts = [
     `${SESSION_COOKIE_NAME}=${token}`,
     "Path=/",
@@ -61,12 +71,13 @@ export function buildSessionCookieHeader(token: string): string {
     "SameSite=Lax",
     `Max-Age=${SESSION_TTL_SECONDS}`,
   ];
-  if (isProd) parts.push("Secure");
+  if (isHttps) parts.push("Secure");
   return parts.join("; ");
 }
 
-export function buildClearSessionCookieHeader(): string {
-  const isProd = process.env.NODE_ENV === "production";
+export function buildClearSessionCookieHeader(
+  isHttps = process.env.NODE_ENV === "production",
+): string {
   const parts = [
     `${SESSION_COOKIE_NAME}=`,
     "Path=/",
@@ -74,7 +85,7 @@ export function buildClearSessionCookieHeader(): string {
     "SameSite=Lax",
     "Max-Age=0",
   ];
-  if (isProd) parts.push("Secure");
+  if (isHttps) parts.push("Secure");
   return parts.join("; ");
 }
 

@@ -1,10 +1,26 @@
 import { NextResponse } from "next/server";
 import type { PaymentPayload, PaymentRequirements } from "@x402/core/types";
 import { getPocketCapFacilitator } from "@/lib/x402/facilitator";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  const rl = checkRateLimit(`facilitator-settle:${ip}`, 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      {
+        success: false,
+        network: "stellar:testnet",
+        transaction: "",
+        errorReason: "rate_limited",
+        errorMessage: `Too many settlement requests. Wait ${rl.retryAfterSeconds}s.`,
+      },
+      { status: 429 },
+    );
+  }
+
   try {
     const body = (await request.json()) as {
       paymentPayload?: PaymentPayload;
