@@ -77,15 +77,20 @@ export function ReceiveSheet({
   open,
   onOpenChange,
   walletAddress,
+  sessionVerified,
+  onVerifySession,
   onFunded,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   walletAddress: string;
+  sessionVerified: boolean;
+  onVerifySession: () => Promise<void> | void;
   onFunded: (hash: string, amountBaseUnits: string) => void;
 }) {
   const [qrUrl, setQrUrl] = useState<string>("");
   const [copied, setCopied] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [funding, setFunding] = useState(false);
   const [faucetMsg, setFaucetMsg] = useState<string | null>(null);
   const [faucetHash, setFaucetHash] = useState<string | null>(null);
@@ -103,9 +108,23 @@ export function ReceiveSheet({
   }, [open, walletAddress]);
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(walletAddress);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    try {
+      await navigator.clipboard.writeText(walletAddress);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setFaucetErr("Could not copy address to clipboard.");
+    }
+  };
+
+  const handleVerifyClick = async () => {
+    setVerifying(true);
+    setFaucetErr(null);
+    try {
+      await onVerifySession();
+    } finally {
+      setVerifying(false);
+    }
   };
 
   const handleGetTestUsdc = async () => {
@@ -192,14 +211,31 @@ export function ReceiveSheet({
         </p>
 
         <div className="w-full border-t pt-4" style={{ borderColor: "var(--border)" }}>
-          <button
-            type="button"
-            disabled={funding}
-            onClick={handleGetTestUsdc}
-            className="btn-glass btn-glass-primary w-full"
-          >
-            {funding ? "Sending test USDC..." : "Get test USDC ($10.00)"}
-          </button>
+          {sessionVerified ? (
+            <button
+              type="button"
+              disabled={funding}
+              onClick={handleGetTestUsdc}
+              className="btn-glass btn-glass-primary w-full"
+            >
+              {funding ? "Sending test USDC..." : "Get test USDC ($10.00)"}
+            </button>
+          ) : (
+            <div className="space-y-2.5">
+              <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
+                Verify your passkey once to claim free Stellar Testnet USDC for
+                this wallet.
+              </p>
+              <button
+                type="button"
+                disabled={verifying}
+                onClick={handleVerifyClick}
+                className="btn-glass btn-glass-primary w-full"
+              >
+                {verifying ? "Verifying passkey..." : "Verify with passkey"}
+              </button>
+            </div>
+          )}
 
           {faucetMsg && (
             <div

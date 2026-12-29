@@ -15,6 +15,7 @@ import { createRpcServer, getUsdcBalanceBaseUnits } from "@/lib/stellar/rpc";
 import { formatUsdDisplay } from "@/lib/stellar/amounts";
 import { isStellarContractAddress } from "@/lib/stellar/format";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
+import { readSessionFromRequest } from "@/lib/wallet/session";
 
 export const runtime = "nodejs";
 
@@ -32,6 +33,14 @@ export async function POST(request: Request) {
     );
   }
 
+  const session = readSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Verify your passkey session first to claim test USDC." },
+      { status: 401 },
+    );
+  }
+
   let body: { address?: string };
   try {
     body = (await request.json()) as { address?: string };
@@ -44,6 +53,13 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Provide a valid smart-account address (C...)." },
       { status: 400 },
+    );
+  }
+
+  if (session.walletAddress !== address) {
+    return NextResponse.json(
+      { error: "You can only claim test USDC for your signed-in wallet." },
+      { status: 403 },
     );
   }
 

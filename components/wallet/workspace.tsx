@@ -661,6 +661,8 @@ export function PocketCapWorkspace() {
         open={receiveOpen}
         onOpenChange={setReceiveOpen}
         walletAddress={walletAddress}
+        sessionVerified={sessionVerified}
+        onVerifySession={handleVerifySession}
         onFunded={(hash, amountBaseUnits) => {
           appendLocalActivity({
             id: hash,
