@@ -98,16 +98,24 @@ export async function establishVerifiedSession(
     }
 
     const challengeBytes = base64UrlToUint8Array(chData.challenge);
+    const onChainIds = chData.allowCredentialIds ?? [];
+    const allowCredentials: PublicKeyCredentialDescriptor[] | undefined =
+      onChainIds.length > 0
+        ? onChainIds.map((id) => ({
+            type: "public-key",
+            id: base64UrlToUint8Array(id) as BufferSource,
+          }))
+        : undefined;
 
-    // Match smart-account-kit's working authenticatePasskey flow:
-    // set rpId explicitly and omit allowCredentials so Windows Hello / Chrome
-    // shows the native passkey picker instead of failing with "Something went wrong".
+    // Pass rpId + exact on-chain allowCredentials so Windows Hello picks the exact
+    // passkey registered on this wallet's Default rule (instead of an older localhost passkey).
     const assertion = (await navigator.credentials.get({
       publicKey: {
         challenge: challengeBytes as BufferSource,
         rpId: window.location.hostname,
         userVerification: "preferred",
         timeout: 60_000,
+        ...(allowCredentials ? { allowCredentials } : {}),
       },
     })) as PublicKeyCredential | null;
 
@@ -155,7 +163,8 @@ export async function createPasskeyWallet(): Promise<{
     );
   }
   const kit = getSmartAccountKit();
-  const label = `owner-${new Date().toISOString().slice(0, 10)}`;
+  const now = new Date();
+  const label = `owner-${now.toISOString().slice(11, 16)}`;
   const created = await kit.createWallet(APP_CONFIG.name, label, {
     autoSubmit: true,
   });

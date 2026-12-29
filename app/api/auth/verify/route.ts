@@ -131,7 +131,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Could not find a passkey owner on this wallet's Default rule yet. Wait a few seconds and try again.",
+            "This wallet address is not deployed on Stellar Testnet yet (it may be an older passkey from before the relay fix). Click Sign out, then Sign in with your newest passkey or Create wallet with passkey.",
         },
         { status: 403 },
       );
