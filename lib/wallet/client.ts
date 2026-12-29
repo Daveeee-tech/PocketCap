@@ -1,12 +1,11 @@
 "use client";
 
-import { Keypair } from "@stellar/stellar-sdk";
+import { Keypair, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import {
   IndexedDBStorage,
   SmartAccountKit,
   createCallContractContext,
   createEd25519Signer,
-  createSpendingLimitParams,
 } from "smart-account-kit";
 import { APP_CONFIG, STELLAR_CONFIG } from "@/lib/config";
 import { decodeSmartAccountError } from "@/lib/stellar/errors";
@@ -303,16 +302,24 @@ export async function saveAgentSpendingLimit(input: {
       Keypair.fromPublicKey(keyData.agentPublicKey).rawPublicKey(),
     );
     const contextType = createCallContractContext(STELLAR_CONFIG.usdcContractId);
-    const policyParams = createSpendingLimitParams(
-      input.limitBaseUnits,
-      APP_CONFIG.rollingWindowLedgers,
-    );
-    const policies = new Map<string, unknown>([
-      [STELLAR_CONFIG.spendingLimitPolicyAddress, policyParams],
+    // Encode spending_limit policy params as exact Soroban ScVal (alphabetical keys: period_ledgers u32, spending_limit i128)
+    const policyParamsScVal = xdr.ScVal.scvMap([
+      new xdr.ScMapEntry({
+        key: xdr.ScVal.scvSymbol("period_ledgers"),
+        val: xdr.ScVal.scvU32(APP_CONFIG.rollingWindowLedgers),
+      }),
+      new xdr.ScMapEntry({
+        key: xdr.ScVal.scvSymbol("spending_limit"),
+        val: nativeToScVal(input.limitBaseUnits, { type: "i128" }),
+      }),
     ]);
-    const validUntil = input.useSevenDayExpiry
-      ? input.currentLedger + APP_CONFIG.defaultExpiryLedgers
-      : undefined;
+    const policies = new Map<string, xdr.ScVal>([
+      [STELLAR_CONFIG.spendingLimitPolicyAddress, policyParamsScVal],
+    ]);
+    const validUntil =
+      input.useSevenDayExpiry && input.currentLedger > 0
+        ? input.currentLedger + APP_CONFIG.defaultExpiryLedgers
+        : undefined;
 
     const tx = await kit.rules.add(
       contextType,
