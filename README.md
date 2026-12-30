@@ -6,7 +6,7 @@
 - **GitHub Repository:** [https://github.com/Daveeee-tech/PocketCap](https://github.com/Daveeee-tech/PocketCap)
 - **On-Chain Testnet Proof:** [`docs/testnet-proof.md`](docs/testnet-proof.md)
 
-PocketCap is a passkey-secured **Stellar Testnet smart wallet** with a built-in AI agent that pays for HTTP 402 (`x402`) data APIs inside a hard, on-chain rolling 24-hour USDC spending limit — with passkey human-in-the-loop approvals for over-limit requests and persistent per-wallet transaction history.
+PocketCap is a passkey-secured **Stellar Testnet smart wallet** with a built-in AI agent that pays for live Stellar Testnet HTTP 402 (`x402`) data APIs inside a hard, on-chain rolling 24-hour USDC spending limit — complete with passkey human-in-the-loop approvals, persistent per-wallet transaction history, and a 1-click live Soroban Security Guardrails Tester.
 
 ---
 
@@ -42,7 +42,7 @@ sequenceDiagram
     Fac->>Wallet: Submit Soroban USDC transfer
     Wallet-->>Fac: Confirmed tx hash
     Fac-->>API: Settled + real tx hash
-    API-->>Agent: Sample data + real tx hash
+    API-->>Agent: Live Stellar Testnet data + real tx hash
   else Over 24h rolling limit
     Wallet-->>Agent: Rejected at simulation (Error #3221 — no fake hash)
     Agent-->>Owner: Approval card (current limit -> new limit)
@@ -50,6 +50,19 @@ sequenceDiagram
     Agent->>API: Retries purchase and settles
   end
 ```
+
+---
+
+## Live Stellar Testnet features
+
+- **Live x402 Pay-Per-Call APIs:** All three paid endpoints return real-time Stellar Testnet data from Horizon & Soroban RPC after on-chain USDC settlement:
+  - **Stellar Network Pulse (`$0.05`)** — live latest ledger sequence, protocol version, base/median/p90 stroop fees, and recent closed ledgers.
+  - **Live SDEX Brief (`$0.25`)** — live Testnet `XLM / USDC` SDEX orderbook top bids, asks, and spread.
+  - **Smart Wallet Security Audit (`$2.00`)** — live on-chain Soroban inspection of the paying wallet's balance, active rules, owner passkey signers, and rolling 24-hour allowance.
+- **1-Click Security Guardrails Tester:** Inside the **Wallet** tab, click **Test guardrails live** to run 3 real read-only Soroban simulations (`$0` spent) with your derived agent key proving on-chain rejection of:
+  1. Over-limit USDC transfer (`Error #3221`),
+  2. Unlimited USDC `approve($10,000)` drainer exploit (`Error #3223`), and
+  3. Owner passkey removal / wallet takeover (rejected by smart-account authorization).
 
 ---
 
@@ -76,7 +89,7 @@ Add `GOOGLE_GENERATIVE_AI_API_KEY` (default Gemini Flash) or `ANTHROPIC_API_KEY`
 ## Scripts & testing
 
 - `pnpm dev` — start Next.js development server
-- `pnpm test` — run all 20 unit tests (USDC 7-decimal conversion, service allowlist validation, policy-aware facilitator event filtering rejecting extra transfers/`approve`/`mint`/`burn`/`clawback`, transaction overlay/card/Markdown UI, and persistent SQLite transaction history with wallet isolation)
+- `pnpm test` — run all 23 unit tests (USDC 7-decimal conversion, service allowlist validation, policy-aware facilitator event filtering rejecting extra transfers/`approve`/`mint`/`burn`/`clawback`, transaction overlay/card/Markdown UI, live Stellar x402 services & Security Guardrails Tester, and persistent transaction history with wallet isolation)
 - `pnpm typecheck` — strict TypeScript check
 - `pnpm spike` — deploy a throwaway `v0.8.0` smart account, attach the `pocketcap-agent` spending-limit rule, and settle one real `x402` payment on Testnet
 - `pnpm test:testnet` — full on-chain proof suite on a throwaway smart account, writing verified contract IDs and transaction hashes to `docs/testnet-proof.md`
@@ -126,3 +139,4 @@ See [`.env.example`](.env.example) for the complete list. All secret keys (`RELA
 - **Testnet only — no real money.**
 - Dependencies including `smart-account-kit` and the vendored Apache-2.0 `stellar-x402-policies` verifier are unaudited hackathon/experimental software.
 - Built with [Stellar Smart Account Kit](https://github.com/stellar/smart-account-kit), [OpenZeppelin Stellar Contracts](https://github.com/OpenZeppelin/stellar-contracts), [`@x402/stellar`](https://www.npmjs.com/package/@x402/stellar), [`stellar-x402-policies`](https://github.com/JoseCToscano/stellar-x402-policies) (Apache-2.0), Next.js, Tailwind CSS, and the Vercel AI SDK.
+- Licensed under the [MIT License](LICENSE).
