@@ -35,6 +35,7 @@ import type {
 } from "@/lib/wallet/types";
 import { HomeLanding } from "@/components/home/home-landing";
 import { PocketCard } from "@/components/wallet/pocket-card";
+import { GuardrailsCard } from "@/components/wallet/guardrails-card";
 import {
   AgentLimitSheet,
   ReceiptSheet,
@@ -556,6 +557,12 @@ export function PocketCapWorkspace() {
             pendingApproval={pendingApproval}
             onChangeLimit={() => setLimitSheetMode("edit")}
             onRevoke={() => setLimitSheetMode("revoke")}
+          />
+
+          <GuardrailsCard
+            allowance={allowance}
+            sessionVerified={sessionVerified}
+            onVerifySession={handleVerifySession}
           />
 
           <div className={activeTab === "agent" ? "block" : "hidden lg:block"}>

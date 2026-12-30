@@ -4,7 +4,7 @@ import { getServiceById, type ServiceId } from "@/lib/config";
 import { getPocketCapFacilitator } from "@/lib/x402/facilitator";
 import {
   buildPaymentRequirementsForService,
-  getSampleServicePayload,
+  getLiveStellarServicePayload,
 } from "@/lib/x402/services";
 
 export const runtime = "nodejs";
@@ -97,7 +97,10 @@ export async function GET(
     );
   }
 
-  const data = getSampleServicePayload(service.id as ServiceId);
+  const data = await getLiveStellarServicePayload(
+    service.id as ServiceId,
+    settleRes.payer,
+  );
   return NextResponse.json({
     serviceId: service.id,
     serviceName: service.name,

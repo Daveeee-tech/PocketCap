@@ -89,30 +89,33 @@ export interface DemoServiceDefinition {
 export const DEMO_SERVICES: readonly DemoServiceDefinition[] = [
   {
     id: "weather",
-    name: "Weather snapshot",
-    description: "Current conditions and 24-hour forecast for Lagos.",
+    name: "Stellar Network Pulse",
+    description:
+      "Live Stellar Testnet ledger sequence, fee stats, and recent throughput from Horizon & Soroban RPC.",
     path: "/api/agent/services/weather",
     defaultPriceUsdc: "0.05",
     envPriceKey: "PRICE_WEATHER_USDC",
-    sampleDataLabel: "Sample data",
+    sampleDataLabel: "Live Stellar Testnet data",
   },
   {
     id: "market-brief",
-    name: "Market brief",
-    description: "Short daily digest of stablecoin and FX desk notes.",
+    name: "Live SDEX Brief",
+    description:
+      "Live Stellar Testnet SDEX XLM/USDC orderbook depth and spread snapshot from Horizon.",
     path: "/api/agent/services/market-brief",
     defaultPriceUsdc: "0.25",
     envPriceKey: "PRICE_MARKET_BRIEF_USDC",
-    sampleDataLabel: "Sample data",
+    sampleDataLabel: "Live Stellar Testnet SDEX data",
   },
   {
     id: "premium-report",
-    name: "Premium report",
-    description: "Full regional payments and liquidity research brief.",
+    name: "Smart Wallet Security Audit",
+    description:
+      "Live on-chain Soroban security audit of your smart account's rules, spending cap, and USDC balance.",
     path: "/api/agent/services/premium-report",
     defaultPriceUsdc: "2.00",
     envPriceKey: "PRICE_PREMIUM_REPORT_USDC",
-    sampleDataLabel: "Sample data",
+    sampleDataLabel: "Live on-chain Soroban audit",
   },
 ] as const;
 

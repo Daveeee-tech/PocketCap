@@ -35,9 +35,18 @@ interface AgentChatProps {
 }
 
 const SUGGESTIONS = [
-  { label: "Weather $0.05", prompt: "Buy the weather snapshot ($0.05)." },
-  { label: "Market brief $0.25", prompt: "Buy the market brief ($0.25)." },
-  { label: "Premium report $2.00", prompt: "Buy the premium report ($2.00)." },
+  {
+    label: "Stellar Pulse $0.05",
+    prompt: "Buy the Stellar Network Pulse ($0.05).",
+  },
+  {
+    label: "SDEX Brief $0.25",
+    prompt: "Buy the Live SDEX Brief ($0.25).",
+  },
+  {
+    label: "Wallet Audit $2.00",
+    prompt: "Buy the Smart Wallet Security Audit ($2.00).",
+  },
 ] as const;
 
 export function AgentChat({
