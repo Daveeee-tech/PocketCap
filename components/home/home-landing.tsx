@@ -12,6 +12,7 @@ interface HomeLandingProps {
   passkeySupported: boolean;
   onCreateWallet: () => void;
   onSignIn: () => void;
+  onRetry?: () => void;
 }
 
 const CHAPTERS = [
@@ -41,6 +42,7 @@ export function HomeLanding({
   passkeySupported,
   onCreateWallet,
   onSignIn,
+  onRetry,
 }: HomeLandingProps) {
   const [scene, setScene] = useState<1 | 2 | 3>(1);
 
@@ -157,12 +159,22 @@ export function HomeLanding({
           )}
 
           {error && (
-            <p
+            <div
               role="alert"
-              className="mb-3 rounded-[10px] border border-[#be342a]/30 bg-[#fceceb] px-3.5 py-2.5 text-[13px] text-[#be342a]"
+              className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-[10px] border border-[#be342a]/30 bg-[#fceceb] px-3.5 py-2.5 text-[13px] text-[#be342a]"
             >
-              {error}
-            </p>
+              <span className="flex-1">{error}</span>
+              {onRetry && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={onRetry}
+                  className="btn-chip min-h-[32px] shrink-0 border-[#be342a]/35 bg-white px-3 text-[12px] font-semibold text-[#be342a]"
+                >
+                  Try again
+                </button>
+              )}
+            </div>
           )}
 
           <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>

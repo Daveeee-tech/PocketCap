@@ -82,16 +82,21 @@ export async function POST(request: Request) {
   }
 
   const walletAddress = session.walletAddress;
-  const origin =
-    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-    new URL(request.url).origin;
+  const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL?.trim()
+    .replace(/^['"]|['"]$/g, "")
+    .trim();
+  const origin = configuredOrigin || new URL(request.url).origin;
 
   let model;
   try {
     model = selectModel();
   } catch (err) {
+    console.error("[api/agent] AI model configuration error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "AI model not configured." },
+      {
+        error:
+          "The PocketCap AI agent isn't available on this server right now. Please try again shortly.",
+      },
       { status: 503 },
     );
   }

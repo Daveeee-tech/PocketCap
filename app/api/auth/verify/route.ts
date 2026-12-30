@@ -43,7 +43,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
-  const challenge = verifyChallengeToken(body.challengeToken);
+  let challenge;
+  try {
+    challenge = verifyChallengeToken(body.challengeToken);
+  } catch (error) {
+    console.error("[api/auth/verify] Challenge token verification failed:", error);
+    return NextResponse.json(
+      {
+        error:
+          "Passkey sign-in isn't configured on this server right now. Please try again in a moment.",
+      },
+      { status: 503 },
+    );
+  }
   if (!challenge) {
     return NextResponse.json(
       { error: "Login challenge expired or invalid. Try signing in again." },
@@ -183,12 +195,11 @@ export async function POST(request: Request) {
     );
     return res;
   } catch (error) {
+    console.error("[api/auth/verify] Assertion verification failed:", error);
     return NextResponse.json(
       {
         error:
-          error instanceof Error
-            ? error.message
-            : "Could not verify passkey assertion.",
+          "Could not verify your passkey right now. Please try signing in again.",
       },
       { status: 500 },
     );

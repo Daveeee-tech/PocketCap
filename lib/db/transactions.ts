@@ -64,8 +64,12 @@ function getUpstashConfig(): { url: string; token: string } | null {
   return null;
 }
 
-export function getTransactionsStorageBackend(): "upstash" | "sqlite" {
-  return getUpstashConfig() ? "upstash" : "sqlite";
+export function getTransactionsStorageBackend():
+  | "upstash"
+  | "sqlite"
+  | "sqlite-ephemeral" {
+  if (getUpstashConfig()) return "upstash";
+  return process.env.VERCEL === "1" ? "sqlite-ephemeral" : "sqlite";
 }
 
 export function closeTransactionsDb(): void {
@@ -81,9 +85,17 @@ export function closeTransactionsDb(): void {
 }
 
 function getSqliteDb(): SqliteDatabase {
-  const configuredPath =
-    process.env.POCKETCAP_DB_PATH?.trim() ||
-    path.join(process.cwd(), "data", "pocketcap.db");
+  const defaultLocalPath =
+    process.env.VERCEL === "1"
+      ? "/tmp/pocketcap.db"
+      : path.join(process.cwd(), "data", "pocketcap.db");
+  const configuredPath = process.env.POCKETCAP_DB_PATH?.trim() || defaultLocalPath;
+
+  if (process.env.VERCEL === "1" && !process.env.POCKETCAP_DB_PATH) {
+    console.warn(
+      "[transactions-db] Upstash Redis env vars are not set on Vercel; falling back to ephemeral /tmp/pocketcap.db.",
+    );
+  }
 
   if (sqliteDb && sqlitePathUsed === configuredPath) {
     return sqliteDb;

@@ -13,6 +13,7 @@ import { getRelaySecretKey } from "@/lib/stellar/env";
 import { createRpcServer } from "@/lib/stellar/rpc";
 
 export const runtime = "nodejs";
+export const maxDuration = 30;
 
 const DEFAULT_DEPLOYER_SEED = "openzeppelin-smart-account-kit";
 const MERCURY_TESTNET_INDEXER =
@@ -78,15 +79,22 @@ export async function GET(
   try {
     const server = createRpcServer();
     const latest = await server.getLatestLedger();
-    const relayPub = Keypair.fromSecret(getRelaySecretKey()).publicKey();
+    let relayPub: string | null = null;
+    try {
+      relayPub = Keypair.fromSecret(getRelaySecretKey()).publicKey();
+    } catch (envErr) {
+      console.error("[api/indexer] Missing/invalid RELAY_SECRET_KEY, falling back to Mercury:", envErr);
+    }
 
     // Scan our Relay's recent Horizon transactions to locate the real birth transaction
-    const horizonRes = await fetch(
-      `${STELLAR_CONFIG.horizonUrl}/accounts/${relayPub}/transactions?order=desc&limit=100`,
-      { cache: "no-store" },
-    );
+    const horizonRes = relayPub
+      ? await fetch(
+          `${STELLAR_CONFIG.horizonUrl}/accounts/${relayPub}/transactions?order=desc&limit=100`,
+          { cache: "no-store" },
+        )
+      : null;
 
-    if (horizonRes.ok) {
+    if (horizonRes?.ok) {
       const horizonJson = (await horizonRes.json()) as {
         _embedded?: {
           records?: Array<{
@@ -173,10 +181,10 @@ export async function GET(
       contracts: [],
     });
   } catch (error) {
+    console.error("[api/indexer] Lookup failed:", error);
     return NextResponse.json(
       {
-        error:
-          error instanceof Error ? error.message : "Indexer lookup failed.",
+        error: "Could not look up your wallet on Stellar Testnet right now. Please try again.",
       },
       { status: 500 },
     );

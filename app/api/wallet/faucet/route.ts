@@ -164,10 +164,11 @@ export async function POST(request: Request) {
       amountDisplay: formatUsdDisplay(FAUCET_AMOUNT_BASE_UNITS),
     });
   } catch (error) {
+    console.error("[api/wallet/faucet] Funding error:", error);
     return NextResponse.json(
       {
         error:
-          error instanceof Error ? error.message : "Test USDC faucet failed.",
+          "Could not send test USDC right now. Please try again in a moment.",
       },
       { status: 500 },
     );

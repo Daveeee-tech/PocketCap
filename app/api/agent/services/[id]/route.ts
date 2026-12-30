@@ -8,6 +8,7 @@ import {
 } from "@/lib/x402/services";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 /**
  * Paid demo API route implementing HTTP 402 Payment Required with x402 v2.
@@ -29,9 +30,10 @@ export async function GET(
   try {
     requirements = buildPaymentRequirementsForService(service.id as ServiceId);
   } catch (error) {
+    console.error("[api/agent/services] Service config error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Service not configured." },
-      { status: 500 },
+      { error: "This paid demo service isn't available right now. Please try again later." },
+      { status: 503 },
     );
   }
 

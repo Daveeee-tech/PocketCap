@@ -25,37 +25,53 @@ export const APP_CONFIG = {
   limitPresetsUsdc: [1, 5, 10] as const,
 } as const;
 
+function envOr(value: string | undefined, fallback: string): string {
+  const cleaned = value?.trim().replace(/^['"]|['"]$/g, "").trim();
+  return cleaned && cleaned.length > 0 ? cleaned : fallback;
+}
+
 export const STELLAR_CONFIG = {
-  rpcUrl:
-    process.env.NEXT_PUBLIC_RPC_URL ?? "https://soroban-testnet.stellar.org",
-  horizonUrl:
-    process.env.NEXT_PUBLIC_HORIZON_URL ?? "https://horizon-testnet.stellar.org",
-  networkPassphrase:
-    process.env.NEXT_PUBLIC_NETWORK_PASSPHRASE ??
+  rpcUrl: envOr(
+    process.env.NEXT_PUBLIC_RPC_URL,
+    "https://soroban-testnet.stellar.org",
+  ),
+  horizonUrl: envOr(
+    process.env.NEXT_PUBLIC_HORIZON_URL,
+    "https://horizon-testnet.stellar.org",
+  ),
+  networkPassphrase: envOr(
+    process.env.NEXT_PUBLIC_NETWORK_PASSPHRASE,
     "Test SDF Network ; September 2015",
+  ),
   x402Network: "stellar:testnet" as const,
   /** Smart Account WASM hash — OpenZeppelin stellar-accounts v0.8.0. */
-  accountWasmHash:
-    process.env.NEXT_PUBLIC_ACCOUNT_WASM_HASH ??
+  accountWasmHash: envOr(
+    process.env.NEXT_PUBLIC_ACCOUNT_WASM_HASH,
     "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
+  ),
   /** Verifiers (1e513890 reused by v0.8.0 wallets per deployment doc). */
-  webauthnVerifierAddress:
-    process.env.NEXT_PUBLIC_WEBAUTHN_VERIFIER_ADDRESS ??
+  webauthnVerifierAddress: envOr(
+    process.env.NEXT_PUBLIC_WEBAUTHN_VERIFIER_ADDRESS,
     "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
-  ed25519VerifierAddress:
-    process.env.NEXT_PUBLIC_ED25519_VERIFIER_ADDRESS ??
+  ),
+  ed25519VerifierAddress: envOr(
+    process.env.NEXT_PUBLIC_ED25519_VERIFIER_ADDRESS,
     "CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4",
+  ),
   /** Spending limit policy contract — stellar-accounts v0.8.0. */
-  spendingLimitPolicyAddress:
-    process.env.NEXT_PUBLIC_SPENDING_LIMIT_POLICY_ADDRESS ??
+  spendingLimitPolicyAddress: envOr(
+    process.env.NEXT_PUBLIC_SPENDING_LIMIT_POLICY_ADDRESS,
     "CC3CEYQAP6NPNFIYSWL5MVZRCPJZGWX4XO7WDEJOUVGO2FZX5OONYPA5",
+  ),
   /** Official Circle Testnet USDC contract (SAC). */
-  usdcContractId:
-    process.env.NEXT_PUBLIC_USDC_CONTRACT_ID ??
+  usdcContractId: envOr(
+    process.env.NEXT_PUBLIC_USDC_CONTRACT_ID,
     "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
-  usdcIssuer:
-    process.env.NEXT_PUBLIC_USDC_ISSUER ??
+  ),
+  usdcIssuer: envOr(
+    process.env.NEXT_PUBLIC_USDC_ISSUER,
     "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+  ),
 } as const;
 
 export type ServiceId = "weather" | "market-brief" | "premium-report";

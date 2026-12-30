@@ -22,23 +22,35 @@ export async function POST(request: Request) {
     );
   }
 
-  const { nonce, challengeToken } = createChallengeToken(walletAddress);
-
-  // Include on-chain Default-rule credential IDs so the browser selects the exact right passkey
-  let allowCredentialIds: string[] = [];
   try {
-    const signers = await getDefaultRulePasskeySigners(
-      walletAddress,
-      createRpcServer(),
-    );
-    allowCredentialIds = signers.map((s) => s.credentialIdBase64Url);
-  } catch {
-    allowCredentialIds = [];
-  }
+    const { nonce, challengeToken } = createChallengeToken(walletAddress);
 
-  return NextResponse.json({
-    challenge: nonce,
-    challengeToken,
-    allowCredentialIds,
-  });
+    // Include on-chain Default-rule credential IDs so the browser selects the exact right passkey
+    let allowCredentialIds: string[] = [];
+    try {
+      const signers = await getDefaultRulePasskeySigners(
+        walletAddress,
+        createRpcServer(),
+      );
+      allowCredentialIds = signers.map((s) => s.credentialIdBase64Url);
+    } catch (err) {
+      console.warn("[api/auth/challenge] Could not read on-chain signers:", err);
+      allowCredentialIds = [];
+    }
+
+    return NextResponse.json({
+      challenge: nonce,
+      challengeToken,
+      allowCredentialIds,
+    });
+  } catch (error) {
+    console.error("[api/auth/challenge] Failed to create challenge:", error);
+    return NextResponse.json(
+      {
+        error:
+          "Passkey sign-in isn't ready on this server right now. Please try again in a moment.",
+      },
+      { status: 503 },
+    );
+  }
 }

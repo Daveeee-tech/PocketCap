@@ -50,6 +50,7 @@ export function PocketCapWorkspace() {
   const [passkeySupported, setPasskeySupported] = useState(true);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [lastAuthAction, setLastAuthAction] = useState<"create" | "signin" | null>(null);
 
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
   const [credentialId, setCredentialId] = useState<string | undefined>(undefined);
@@ -160,6 +161,7 @@ export function PocketCapWorkspace() {
   }, [refreshWalletData]);
 
   const handleCreateWallet = async () => {
+    setLastAuthAction("create");
     setAuthBusy(true);
     setAuthError(null);
     try {
@@ -181,6 +183,7 @@ export function PocketCapWorkspace() {
   };
 
   const handleSignIn = async () => {
+    setLastAuthAction("signin");
     setAuthBusy(true);
     setAuthError(null);
     try {
@@ -317,6 +320,13 @@ export function PocketCapWorkspace() {
         passkeySupported={passkeySupported}
         onCreateWallet={handleCreateWallet}
         onSignIn={handleSignIn}
+        onRetry={
+          lastAuthAction === "signin"
+            ? handleSignIn
+            : lastAuthAction === "create"
+              ? handleCreateWallet
+              : undefined
+        }
       />
     );
   }

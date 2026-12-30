@@ -283,13 +283,22 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
+    const rawMsg =
+      error instanceof Error ? error.message : "Unknown relay error";
+    console.error("[api/relay] Submission failed:", rawMsg, error);
+    const isConfigError =
+      /Missing required server environment variable|secret|invalid encoded string/i.test(
+        rawMsg,
+      );
     return NextResponse.json(
       {
         success: false,
-        errorCode: "ONCHAIN_FAILED",
-        message: error instanceof Error ? error.message : "Relay submission failed.",
+        errorCode: isConfigError ? "SERVER_NOT_CONFIGURED" : "ONCHAIN_FAILED",
+        message: isConfigError
+          ? "PocketCap's Testnet fee sponsor isn't configured on this server yet. Please check your Vercel environment variables and try again."
+          : "Could not submit your transaction to Stellar Testnet right now. Please try again in a moment.",
       },
-      { status: 500 },
+      { status: isConfigError ? 503 : 500 },
     );
   }
 }

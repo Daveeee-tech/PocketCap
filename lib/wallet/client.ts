@@ -71,9 +71,25 @@ export function formatPasskeyError(error: unknown): string {
     return "Passkey prompt was cancelled. Try again whenever you are ready.";
   }
   if (/NotSupportedError|not supported/i.test(msg)) {
-    return "This browser or preview tab does not support passkeys. Open http://localhost:3000 directly in Google Chrome or Microsoft Edge (with Windows Hello or a security key).";
+    return "This browser or preview tab does not support passkeys. Open PocketCap directly in Google Chrome, Safari, or Microsoft Edge on a device with biometrics or a security key.";
   }
-  return msg || "Could not complete passkey action.";
+  if (
+    /Missing required server environment|SERVER_NOT_CONFIGURED|Relayer request failed with status 5\d\d/i.test(
+      msg,
+    )
+  ) {
+    return "PocketCap couldn't reach its Testnet sponsor service right now. Please try again in a moment.";
+  }
+  if (/Failed to fetch|NetworkError|fetch failed|TIMEOUT|timed out/i.test(msg)) {
+    return "Network connection timed out while reaching Stellar Testnet. Check your connection and try again.";
+  }
+  if (/unverified birth provenance|schema-2 birth claim/i.test(msg)) {
+    return "We couldn't verify this passkey's wallet record on Stellar Testnet yet. Try again in a few seconds, or create a fresh wallet for this site.";
+  }
+  if (/not found on-chain/i.test(msg)) {
+    return "That passkey's smart wallet wasn't found on Stellar Testnet. Try creating a new wallet or picking a different passkey.";
+  }
+  return msg || "Something went wrong with your passkey. Please try again.";
 }
 
 /**
