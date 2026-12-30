@@ -420,7 +420,15 @@ export async function POST(request: Request) {
             };
           }
 
-          const paidPriceDisplay = formatUsdDisplay(BigInt(requirements.amount));
+          const paidUnits = BigInt(requirements.amount);
+          const paidPriceDisplay = formatUsdDisplay(paidUnits);
+          const postSpentUnits =
+            BigInt(allowance.spentInWindowBaseUnits) + paidUnits;
+          const limitUnits = BigInt(allowance.limitBaseUnits);
+          const postRemainingUnits =
+            limitUnits > postSpentUnits ? limitUnits - postSpentUnits : 0n;
+          const postRemainingDisplay = formatUsdDisplay(postRemainingUnits);
+
           await saveTransactionRecord({
             id: paidJson.payment.transactionHash,
             walletAddress,
@@ -441,6 +449,7 @@ export async function POST(request: Request) {
             sampleDataLabel: service.sampleDataLabel,
             priceBaseUnits: requirements.amount,
             priceDisplay: paidPriceDisplay,
+            remainingDisplay: postRemainingDisplay,
             transactionHash: paidJson.payment.transactionHash,
             steps: ["price_received", "signed", "settled", "data_delivered"],
             data: paidJson.data,

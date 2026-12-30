@@ -198,11 +198,11 @@ export function HomeLanding({
               <span>x402 Testnet</span>
             </div>
             <div className="max-w-[88%] self-end rounded-xl bg-[#24367f] px-3 py-2 text-[12px] text-white">
-              Buy the market brief ($0.25).
+              Buy the Live SDEX Brief ($0.25).
             </div>
             <div className="rounded-xl border p-2.5 text-[12px]" style={{ borderColor: "var(--border)" }}>
               <div className="mb-1 flex justify-between font-semibold text-[#121738]">
-                <span>Market brief</span>
+                <span>Live SDEX Brief</span>
                 <span className="tabular-nums">$0.25</span>
               </div>
               <div className="text-[11px] font-medium text-[#0e7a5a]">
@@ -214,7 +214,7 @@ export function HomeLanding({
             </div>
             <div className="rounded-xl border p-2.5 text-[12px]" style={{ borderColor: "var(--border)" }}>
               <div className="mb-1 flex justify-between font-semibold text-[#121738]">
-                <span>Weather snapshot</span>
+                <span>Stellar Network Pulse</span>
                 <span className="tabular-nums">$0.05</span>
               </div>
               <div className="text-[11px] font-medium text-[#0e7a5a]">
@@ -223,13 +223,13 @@ export function HomeLanding({
             </div>
             <div className="mt-auto flex flex-wrap gap-1.5">
               <span className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] px-2.5 py-1 text-[11px] font-medium text-[#121738]">
-                Weather $0.05
+                Stellar Pulse $0.05
               </span>
               <span className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] px-2.5 py-1 text-[11px] font-medium text-[#121738]">
-                Market brief $0.25
+                SDEX Brief $0.25
               </span>
               <span className="rounded-full border border-[#d8dceb] bg-[#f3f5fa] px-2.5 py-1 text-[11px] font-medium text-[#121738]">
-                Premium report $2.00
+                Wallet Audit $2.00
               </span>
             </div>
           </div>
@@ -288,7 +288,7 @@ export function HomeLanding({
 
             <div className="flex items-center justify-between border-b border-[#d8dceb] py-1.5 text-[12px]">
               <div>
-                <div className="font-semibold text-[#121738]">Market brief</div>
+                <div className="font-semibold text-[#121738]">Live SDEX Brief</div>
                 <div className="text-[11px] text-[#565d7d]">Agent · 2m ago</div>
               </div>
               <div className="flex items-center gap-1.5">
@@ -314,7 +314,7 @@ export function HomeLanding({
             </div>
 
             <div className="rounded-xl border-2 border-dashed border-[#f5b32e] bg-[#f5b32e]/15 p-2.5 text-[11px] font-semibold text-[#121738]">
-              Premium report ($2.00) needs $1.30 more above your daily cap
+              Wallet Audit ($2.00) needs $1.30 more above your daily cap
             </div>
 
             <div className="flex flex-col gap-2.5 rounded-[14px] border-2 border-[#f5b32e] bg-white p-3">

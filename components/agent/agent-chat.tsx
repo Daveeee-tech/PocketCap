@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
+import { Loader2 } from "lucide-react";
 import { formatUsdDisplay } from "@/lib/stellar/amounts";
 import { saveAgentSpendingLimit } from "@/lib/wallet/client";
 import type {
@@ -70,6 +71,7 @@ export function AgentChat({
   const recordedToolCalls = useRef<Set<string>>(new Set());
   const flashedToolCalls = useRef<Set<string>>(new Set());
   const activePaymentCallIdRef = useRef<string | null>(null);
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timeoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onRefreshWalletRef = useRef(onRefreshWallet);
@@ -100,6 +102,13 @@ export function AgentChat({
       clearOverlayTimers();
     };
   }, []);
+
+  // Keep the latest result card or passkey approval card scrolled into view smoothly
+  useEffect(() => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [messages, isStreaming]);
 
   // Drive full-screen loading overlay + 1.5s result flash from real tool-buy_service lifecycle
   useEffect(() => {
@@ -344,7 +353,7 @@ export function AgentChat({
       }).catch(() => {});
       onRefreshWallet();
       void sendMessage({
-        text: `Limit raised to ${newLimitDisp} (tx ${res.hash}). Please retry buying ${approval.serviceName} (${approval.serviceId}).`,
+        text: `Daily limit approved (${newLimitDisp}). Please retry buying ${approval.serviceName}.`,
       });
     } finally {
       setApprovingId(null);
@@ -438,11 +447,14 @@ export function AgentChat({
       )}
 
       {/* Messages */}
-      <div className="flex max-h-[380px] flex-col gap-3 overflow-y-auto pr-0.5">
+      <div
+        ref={messagesContainerRef}
+        className="flex max-h-[380px] flex-col gap-3 overflow-y-auto pr-0.5"
+      >
         {messages.length === 0 && (
           <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
-            Ask the agent to check your allowance or buy sample data on Stellar
-            Testnet. Payments over your daily cap are rejected on-chain by your
+            Ask the agent to check your allowance or buy live Stellar Testnet
+            data. Payments over your daily cap are rejected on-chain by your
             smart account.
           </p>
         )}
@@ -587,6 +599,22 @@ export function AgentChat({
             })}
           </div>
         ))}
+
+        {isStreaming && overlay.phase === "idle" && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="inline-flex items-center gap-2 self-start rounded-full border px-3 py-1.5 text-[12px] font-medium"
+            style={{
+              borderColor: "var(--border)",
+              background: "var(--bg)",
+              color: "var(--text-muted)",
+            }}
+          >
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#24367f]" aria-hidden="true" />
+            <span>Checking wallet allowance...</span>
+          </div>
+        )}
       </div>
 
       {error && (

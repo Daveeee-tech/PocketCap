@@ -66,7 +66,7 @@ sequenceDiagram
 
 ---
 
-## Quick start (one command)
+## How to run
 
 Requires **Node 22.12+** and **pnpm 10+**.
 

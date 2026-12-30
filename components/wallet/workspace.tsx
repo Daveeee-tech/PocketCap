@@ -500,7 +500,7 @@ export function PocketCapWorkspace() {
 
               {/* Action row (hidden on mobile Transactions tab) */}
               <div
-                className={`mb-6 flex flex-wrap gap-2.5 ${
+                className={`mb-5 flex flex-wrap gap-2.5 ${
                   activeTab === "transactions" ? "hidden lg:flex" : "flex"
                 }`}
               >
@@ -525,6 +525,19 @@ export function PocketCapWorkspace() {
                 >
                   Get test USDC
                 </button>
+              </div>
+
+              {/* 1-Click Live Security Guardrails Tester (keeps Pocket + Agent stacked cleanly on the right) */}
+              <div
+                className={`mb-6 ${
+                  activeTab === "transactions" ? "hidden lg:block" : "block"
+                }`}
+              >
+                <GuardrailsCard
+                  allowance={allowance}
+                  sessionVerified={sessionVerified}
+                  onVerifySession={handleVerifySession}
+                />
               </div>
 
               {/* Persistent Transactions section */}
@@ -557,12 +570,6 @@ export function PocketCapWorkspace() {
             pendingApproval={pendingApproval}
             onChangeLimit={() => setLimitSheetMode("edit")}
             onRevoke={() => setLimitSheetMode("revoke")}
-          />
-
-          <GuardrailsCard
-            allowance={allowance}
-            sessionVerified={sessionVerified}
-            onVerifySession={handleVerifySession}
           />
 
           <div className={activeTab === "agent" ? "block" : "hidden lg:block"}>
