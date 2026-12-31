@@ -272,6 +272,18 @@ export function PocketCapWorkspace() {
     const pushFallback = (item: ActivityItem) => {
       if (seenIds.has(item.id)) return;
       if (item.txHash && seenHashes.has(item.txHash)) return;
+      // Avoid duplicating blocked local events that are already persisted in savedTransactions under a server blk_ id
+      if (!item.txHash && item.status !== "paid") {
+        const itemTs = Date.parse(item.timestamp);
+        const alreadySaved = savedTransactions.some(
+          (rec) =>
+            rec.status === "blocked" &&
+            rec.itemName === item.title &&
+            rec.amountBaseUnits === item.amountBaseUnits &&
+            Math.abs(Date.parse(rec.createdAt) - itemTs) < 60_000,
+        );
+        if (alreadySaved) return;
+      }
       seenIds.add(item.id);
       if (item.txHash) seenHashes.add(item.txHash);
       combined.push({
